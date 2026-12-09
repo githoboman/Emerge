@@ -1,0 +1,8 @@
+﻿{
+    "appId":  "com.hoptown.game",
+    "appName":  "Hoptown",
+    "webDir":  "www",
+    "android":  {
+                    "backgroundColor":  "#ffd60a"
+                }
+}
