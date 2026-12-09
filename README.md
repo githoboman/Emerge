@@ -1,10 +1,14 @@
 # Hoptown
 
-A fast-movement multiplayer arena shooter that runs in the browser, built with Three.js. Play it at **https://fast-na-ana.github.io/hoptown/**
+A fast-movement multiplayer arena shooter built with Three.js — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls.
+
+- **Play in Browser:** https://fast-na-ana.github.io/hoptown/
+- **Download Android App:** **[hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** (1.48 MB · signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v1.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
@@ -59,6 +63,10 @@ Bots navigate with **A\*** over a waypoint graph for each map, then acquire targ
 Medium and Hard sit in between. Other parameters cover turn speed, spray control, burst length and how quickly a bot forgets a target it lost sight of.
 
 ## Controls
+
+Hoptown has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobile App / Touchscreens**, and **Gamepad Controllers**.
+
+### Desktop (Keyboard & Mouse)
 | Key | Action |
 |---|---|
 | WASD | Move |
@@ -71,11 +79,31 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 | R | Reload |
 | G | Grenade |
 | Q (or E) | Throw the blink disc. Press again to teleport to it |
-| Tab | Scoreboard |
+| B | Loadout / buy menu |
+| F | Inspect · plant · defuse |
+| Tab / M | Scoreboard / big map |
 
-### Controllers
+### Mobile App & Touch Controls
 
-Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automatically via the browser Gamepad API. Adjust look speed under **Settings → Controller look speed**.
+The Android app and mobile browsers use a dedicated **landscape multi-touch HUD** (separate from desktop keyboard/mouse controls, enabled automatically on touch screens or configurable under **Settings → Touch controls** and **Touch look speed**):
+
+| Control | Location | Action |
+|---|---|---|
+| **Floating Virtual Joystick** | Left 40% of screen | Touch & drag anywhere on the left for 8-direction movement |
+| **Touch Look** | Right 60% of screen | Drag anywhere outside buttons to aim & turn (also works while holding **FIRE**) |
+| **FIRE** | Bottom-right (large red button) | Hold to shoot; drag finger while firing to track moving targets |
+| **AIM** | Above FIRE | Tap to toggle Aim Down Sights / sniper scope |
+| **JUMP** | Bottom-right (green button) | Tap to jump / double jump, hold to bunny hop |
+| **SLIDE** | Left of FIRE | Hold to crouch or slide while running |
+| **RELOAD** | Right of AIM | Reload current weapon |
+| **SWAP** | Secondary cluster | Cycle between primary, sidearm, and knife |
+| **NADE / BLINK / USE** | Secondary cluster | Throw frag grenade / throw & warp to blink disc / hold to plant or defuse |
+| **PAUSE / SCORES / MAP / BUY** | Top center bar | Open pause menu, hold for scoreboard, toggle full map, or open loadout/buy menu |
+| **Android Back Button** | System gesture / button | Toggle pause in-game, close buy menu, or minimize app from main menu |
+
+### Gamepad Controllers (Desktop & Mobile)
+
+Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automatically via the Gamepad API. Adjust look speed under **Settings → Controller look speed**.
 
 | Input | Action |
 |---|---|
@@ -94,24 +122,17 @@ Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automat
 | View / Back | Scoreboard (hold) |
 | Start | Pause / resume |
 
-### Mobile / touch
+## Android App
 
-On phones and tablets, Hoptown runs in landscape with multi-touch controls (enabled automatically on coarse-pointer screens, or toggled under **Settings → Touch controls**):
+A native Android build (`com.hoptown.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Left 40% of screen:** floating virtual joystick for 8-direction movement.
-- **Right side:** drag anywhere to look and aim (including while holding **FIRE**).
-- **Action buttons:** **FIRE**, **AIM** (toggle), **JUMP**, **SLIDE** (hold to crouch/slide), **RELOAD**, **SWAP**, **NADE**, **BLINK**, and **USE** (hold to plant/defuse).
-- **Top bar:** **PAUSE**, **SCORES** (hold), **MAP**, and **BUY** (loadout / buy menu).
+- **Direct Download:** **[Download hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** (1.48 MB, signed release APK)
 
-## Android app
+### Sideloading on Android
 
-Download the latest signed APK (`hoptown-v1.1.0.apk`) from the repository's **Releases** page.
-
-### Sideloading
-
-1. Download `hoptown-v1.1.0.apk` onto your Android device.
-2. Tap the downloaded file and allow installing from your browser or file manager if prompted.
-3. Launch **Hoptown** — the app locks to landscape, keeps the screen awake, and connects to the same peer-to-peer online rooms as browser players.
+1. Download **[hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
+3. Launch **Hoptown** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
 ### Building the APK from source
 

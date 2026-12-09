@@ -1,7 +1,6 @@
 node_modules/
 test/shots/
 www/
-release/
 assets/
 *.jks
 *.keystore
