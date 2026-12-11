@@ -1,4 +1,4 @@
-package com.hoptown.game;
+package com.emerge.game;
 
 import android.os.Build;
 import android.os.Bundle;

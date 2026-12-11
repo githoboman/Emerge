@@ -1,14 +1,16 @@
-# Hoptown
+# Emerge
 
-A fast-movement multiplayer arena shooter built with Three.js — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls.
+A fast-movement multiplayer arena shooter built with Three.js — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls. Features on-chain progression, leaderboards, and wager rooms.
 
-- **Play in Browser:** https://fast-na-ana.github.io/hoptown/
-- **Download Android App:** **[hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** (1.48 MB · signed release APK · cross-plays with browser rooms)
+- **Play in Browser:** https://fast-na-ana.github.io/emerge/
+- **Live Gno.land Realm (`onyx-1`):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
+- **Download Android App:** **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v1.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.0.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![On-Chain](https://img.shields.io/badge/On--Chain-Progression-00d4aa?style=flat-square&logo=blockchain&logoColor=white)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
@@ -64,7 +66,7 @@ Medium and Hard sit in between. Other parameters cover turn speed, spray control
 
 ## Controls
 
-Hoptown has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobile App / Touchscreens**, and **Gamepad Controllers**.
+Emerge has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobile App / Touchscreens**, and **Gamepad Controllers**.
 
 ### Desktop (Keyboard & Mouse)
 | Key | Action |
@@ -124,15 +126,15 @@ Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automat
 
 ## Android App
 
-A native Android build (`com.hoptown.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
+A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** (1.48 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (1.48 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[hoptown-v1.1.0.apk](release/hoptown-v1.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
-3. Launch **Hoptown** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
+3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
 ### Building the APK from source
 
@@ -186,15 +188,15 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 
 ## Gno.land Integration (`onyx-1` Testnet)
 
-Hoptown integrates on-chain progression, identity, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
+Emerge integrates on-chain progression, identity, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
 
-- **Pure Gno ELO Package (`gno/p/hoptown_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown_elo` (deployed on `onyx-1` at height `1788231`) — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
-- **Hoptown Realm (`gno/r/hoptown`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown` (deployed on `onyx-1` at height `1788252`)
-  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown
+- **Pure Gno ELO Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge_elo` (deployed on `onyx-1` at height `1788550`) — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
+- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge` (deployed on `onyx-1` at height `1788553`)
+  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
   - **RPC Endpoint**: `https://gno.rpc.testnet.cumulo.me` (`chain-id: onyx-1`)
-  - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`).
-  - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported read helpers (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`) for other realms.
-  - **GRC721 Trophy Skins (`HOPTROPHY`)**: mints GRC721 achievement NFTs on combat/victory milestones that unlock exclusive skins in the Hoptown colour picker.
+  - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
+  - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported read helpers (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`) for cross-realm composability.
+  - **GRC721 Trophy Skins (`EMTROPHY`)**: mints GRC721 achievement NFTs on combat/victory milestones that unlock exclusive skins in the Emerge colour picker.
   - **GNOT Wager / Tournament Rooms**: create and join escrowed `ugnot` stake rooms (`CreateWagerRoom`, `JoinWagerRoom`, `ReportWagerWinner`, `CancelWagerRoom`) with consensus payout and timeout refund.
 - **Wallets (Web & Android APK)**: connect **Adena** on desktop browsers, or use the built-in **Guest Burner Wallet** (BIP-39 mnemonic persisted in `localStorage`) on mobile/APK and extension-free browsers via `src/gno.js`.
 - **Tests**: `node test/gno.mjs` verifies the **GNO.LAND** tab UI, guest wallet persistence, locked trophy skins, Solo vs Bots preservation, and match-end payload emission.

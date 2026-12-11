@@ -1,4 +1,4 @@
-// Gno.land (onyx-1) wallet, query, and transaction client for Hoptown.
+// Gno.land (onyx-1) wallet, query, and transaction client for Emerge.
 // Supports both Adena browser extension and a persistent in-game BIP-39 Guest Wallet
 // (works natively in desktop browsers, mobile browsers, and the Capacitor Android APK).
 
@@ -16,9 +16,9 @@ import { encodeSecp256k1Pubkey, pubkeyToAddress } from '@cosmjs/amino';
 
 export const CHAIN_ID = 'onyx-1';
 export const DEPLOYER_ADDR = 'g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs';
-export const ELO_PKG_PATH = `gno.land/p/${DEPLOYER_ADDR}/hoptown_elo`;
-export const REALM_PATH = `gno.land/r/${DEPLOYER_ADDR}/hoptown`;
-export const GNOWEB_URL = `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/hoptown`;
+export const ELO_PKG_PATH = `gno.land/p/${DEPLOYER_ADDR}/emerge_elo`;
+export const REALM_PATH = `gno.land/r/${DEPLOYER_ADDR}/emerge`;
+export const GNOWEB_URL = `https://onyx.gno.land/r/${DEPLOYER_ADDR}/emerge`;
 export const FAUCET_URL = 'https://faucet.gno.land';
 
 export const RPC_ENDPOINTS = [
@@ -36,8 +36,8 @@ export const TROPHY_SKINS = [
   { key: 'veteran', name: 'Tavern Veteran', desc: '5+ recorded matches or 1100+ ELO', skinName: 'Obsidian Chrome', color: '#f8f9fa' },
 ];
 
-const MNEMONIC_KEY = 'hoptown.guestMnemonic';
-const WALLET_TYPE_KEY = 'hoptown.walletType';
+const MNEMONIC_KEY = 'emerge.guestMnemonic';
+const WALLET_TYPE_KEY = 'emerge.walletType';
 const HD_PATH = stringToPath("m/44'/118'/0'/0/0");
 
 let activeRpcIdx = 0;
@@ -218,7 +218,7 @@ export async function connectGuestWallet(customMnemonic = '') {
 
 export async function connectAdena() {
   if (!window.adena) throw new Error('Adena extension not detected. Use Guest Wallet on mobile/APK or install Adena.');
-  const est = await window.adena.AddEstablish('Hoptown');
+  const est = await window.adena.AddEstablish('Emerge');
   if (est && est.code && est.code !== 0 && est.type !== 'ALREADY_CONNECTED') {
     throw new Error(est.message || 'Adena connection declined');
   }
@@ -493,7 +493,7 @@ export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 5_00
   return { hash: res?.hash || '', rawReturn: retText };
 }
 
-// ------------------------------------------------------------------ High-Level Hoptown Realm Read/Write API
+// ------------------------------------------------------------------ High-Level Emerge Realm Read/Write API
 export async function fetchOverview(filter = '') {
   const s = await qevalString(`GetOverviewJSON(${quoteGnoArg(filter)})`);
   return JSON.parse(s);

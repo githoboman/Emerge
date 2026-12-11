@@ -17,8 +17,8 @@ import { initGnoUi } from './gnoui.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('hoptown.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('hoptown.' + k, JSON.stringify(v)); } catch { } },
+  get(k, d) { try { const v = localStorage.getItem('emerge.' + k) ?? localStorage.getItem('hoptown.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('emerge.' + k, JSON.stringify(v)); } catch { } },
 };
 
 const params = new URLSearchParams(location.search);
@@ -66,7 +66,7 @@ renderer.toneMappingExposure = 1.05;
 
 let game = null;
 let last = performance.now();
-window.__hoptown = { get game() { return game; } };
+window.__emerge = window.__hoptown = { get game() { return game; } };
 
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }

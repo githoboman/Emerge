@@ -1,8 +1,8 @@
-﻿{
-    "appId":  "com.hoptown.game",
-    "appName":  "Hoptown",
+{
+    "appId":  "com.emerge.game",
+    "appName":  "Emerge",
     "webDir":  "www",
     "android":  {
-                    "backgroundColor":  "#ffd60a"
+                    "backgroundColor":  "#0a0f1a"
                 }
 }

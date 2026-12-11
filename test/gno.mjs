@@ -13,7 +13,7 @@ await p.click('#gw-guest');
 await p.waitForFunction(() => /GUEST\s+g1/.test(document.getElementById('gw-status').textContent), { timeout: 20000 }).catch(() => { });
 const status = await p.evaluate(() => document.getElementById('gw-status').textContent);
 check('guest-wallet-address', /GUEST\s+g1[a-z0-9]{6}…[a-z0-9]{4}/.test(status), status.slice(0, 80));
-const mn = await p.evaluate(() => (localStorage.getItem('hoptown.guestMnemonic') || '').split(' ').length);
+const mn = await p.evaluate(() => (localStorage.getItem('emerge.guestMnemonic') || '').split(' ').length);
 check('guest-mnemonic-persisted', mn === 12, 'words=' + mn);
 // locked skin cannot be picked
 await p.click('#gp-swatches .sw.locked');

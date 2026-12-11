@@ -20,7 +20,7 @@ export class LocalNet extends Emitter {
     room = String(room).toUpperCase();
     this.selfId = (opts.idPrefix || 'L') + rid();
     this.deaf = performance.now() + (opts.deafMs || 0);   // test hook: ignore everyone for a while
-    this.ch = new BroadcastChannel('hoptown-' + room);
+    this.ch = new BroadcastChannel('emerge-' + room);
     this.peers = new Map(); // id -> lastSeen
     this.ch.onmessage = (e) => {
       const m = e.data;
@@ -73,7 +73,7 @@ const isOpen = (s) => !!s && (s.readyState === 1 || s.connected === true);
 const RELAY_LINK = 'relay:';
 
 class Relay {
-  constructor(net, room, urls) { this.net = net; this.urls = urls; this.topic = `hoptown/v2/${room}`; this.brokers = []; this.seq = 0; this.seenA = new Set(); this.seenB = new Set(); }
+  constructor(net, room, urls) { this.net = net; this.urls = urls; this.topic = `emerge/v2/${room}`; this.brokers = []; this.seq = 0; this.seenA = new Set(); this.seenB = new Set(); }
   async start() {
     const mqtt = (await import('mqtt')).default;
     for (const url of this.urls) {
@@ -116,13 +116,13 @@ export class RtcNet extends Emitter {
     this.rooms = []; this.mods = {};
     this.up = [];                // signalling networks that joined
     this.errors = {};
-    const cfg = { appId: 'hoptown.fast-na-ana.github.io', identity: 'none' };
+    const cfg = { appId: 'emerge.fast-na-ana.github.io', identity: 'none' };
     if (NET.turn && NET.turn.length) cfg.turnConfig = NET.turn;
     this.relay = new Relay(this, room, opts.relays || RELAY_BROKERS);
     const relayP = this.relay.start().catch(e => console.warn('[relay] unavailable', e));
     const results = await Promise.allSettled((opts.noP2P ? [] : STRATEGIES).map(async ([name, load]) => {
       const mod = await load();
-      const r = mod.joinRoom(cfg, `hoptown-${room}-${name}`);
+      const r = mod.joinRoom(cfg, `emerge-${room}-${name}`);
       const act = r.makeAction('m');
       act.onMessage((m, ctx) => this._onMsg(name, ctx.peerId, act, m));
       r.onPeerJoin(({ peerId }) => this._linkUp(name, peerId, act));
