@@ -188,8 +188,10 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 
 Hoptown integrates on-chain progression, identity, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
 
-- **Pure Gno ELO Package (`gno/p/hoptown_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown_elo` — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
-- **Hoptown Realm (`gno/r/hoptown`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown`
+- **Pure Gno ELO Package (`gno/p/hoptown_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown_elo` (deployed on `onyx-1` at height `1788231`) — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
+- **Hoptown Realm (`gno/r/hoptown`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown` (deployed on `onyx-1` at height `1788252`)
+  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown
+  - **RPC Endpoint**: `https://gno.rpc.testnet.cumulo.me` (`chain-id: onyx-1`)
   - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`).
   - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported read helpers (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`) for other realms.
   - **GRC721 Trophy Skins (`HOPTROPHY`)**: mints GRC721 achievement NFTs on combat/victory milestones that unlock exclusive skins in the Hoptown colour picker.
