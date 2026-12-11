@@ -74,11 +74,40 @@
     </section>
 
     <section class="card tabs">
-      <div class="tab-bar"><button type="button" class="tab on" data-tab="controls">CONTROLS</button><button type="button" class="tab" data-tab="settings">SETTINGS</button></div>
+      <div class="tab-bar"><button type="button" class="tab on" data-tab="controls">CONTROLS</button><button type="button" class="tab" data-tab="settings">SETTINGS</button><button type="button" class="tab" data-tab="gno">GNO.LAND</button></div>
       <div class="tab-body on" id="tab-controls">
         <div class="binds-head"><span class="mono">CLICK A KEY TO CHANGE IT · ESC CANCELS · BACKSPACE CLEARS</span><button type="button" class="btn ghost sm" id="binds-reset">RESET DEFAULTS</button></div>
         <div class="binds" id="binds"></div>
         <p class="mono hint" id="binds-warn"></p>
+      </div>
+      <div class="tab-body" id="tab-gno">
+        <div class="gno-grid">
+          <div class="gno-col">
+            <div class="mono lbl">WALLET · ONYX-1 TESTNET</div>
+            <div id="gw-status" class="mono hint">Not connected. Playing still works with no wallet.</div>
+            <div class="gno-row"><button type="button" class="btn sm" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
+            <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button></div>
+            <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT MATCH RESULTS</span></label></div>
+            <div class="mono lbl" style="margin-top:10px">ON-CHAIN PROFILE</div>
+            <input id="gp-callsign" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
+            <div id="gp-swatches" class="gp-swatches"></div>
+            <div class="gno-row"><select id="gp-primary"><option value="rifle">RIFLE</option><option value="smg">SMG</option><option value="shotgun">SHOTGUN</option><option value="sniper">SNIPER</option></select><select id="gp-secondary"><option value="pistol">PISTOL</option><option value="hcannon">HAND CANNON</option></select></div>
+            <button type="button" class="btn sm" id="gp-save">SAVE PROFILE ON-CHAIN</button>
+            <p id="gno-msg" class="mono hint"></p>
+          </div>
+          <div class="gno-col">
+            <div class="mono lbl">LEADERBOARD <button type="button" class="mini" id="lb-reload">RELOAD</button> <a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB</a></div>
+            <div id="lb-body" class="lb-body mono">Loading…</div>
+            <div class="mono lbl" style="margin-top:10px">TROPHIES (GRC721) · SKINS</div>
+            <div id="tr-body" class="tr-body"></div>
+          </div>
+          <div class="gno-col">
+            <div class="mono lbl">GNOT WAGER ROOMS</div>
+            <div class="gno-row"><input id="wg-stake" type="number" min="0.1" step="0.1" value="1"><button type="button" class="btn sm" id="wg-create">CREATE FOR ROOM</button></div>
+            <p class="mono hint">Uses the ROOM CODE field, the selected map &amp; mode. Stake is escrowed in the realm; joiners match it.</p>
+            <div id="wg-body" class="lb-body mono">Loading…</div>
+          </div>
+        </div>
       </div>
       <div class="tab-body" id="tab-settings">
         <div class="field"><label class="mono" for="sens">SENSITIVITY <b id="sens-val"></b></label><input id="sens" type="range" min="0.1" max="4" step="0.05"></div>

@@ -13,6 +13,7 @@ import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, tim
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { initGamepad, pollGamepad } from './gamepad.js';
 import { createTouchController } from './touch.js';
+import { initGnoUi } from './gnoui.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -72,12 +73,17 @@ function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Da
 $('name').value = store.get('name', randName());
 let color = store.get('color', COLORS[1]);
 const sw = $('swatches');
-COLORS.forEach(c => {
-  const b = document.createElement('button');
-  b.className = 'sw' + (c === color ? ' on' : ''); b.style.background = c; b.type = 'button';
-  b.onclick = () => { color = c; store.set('color', c); sw.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); b.classList.add('on'); };
-  sw.appendChild(b);
-});
+let extraColors = [];
+function paintMenuSwatches() {
+  sw.innerHTML = '';
+  [...COLORS, ...extraColors].forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'sw' + (c.toLowerCase() === String(color).toLowerCase() ? ' on' : ''); b.style.background = c; b.type = 'button';
+    b.onclick = () => { color = c; store.set('color', c); paintMenuSwatches(); };
+    sw.appendChild(b);
+  });
+}
+paintMenuSwatches();
 $('bots').value = store.get('bots', 5); $('bots-val').textContent = $('bots').value;
 $('bots').oninput = () => { $('bots-val').textContent = $('bots').value; };
 let diffIdx = DIFFICULTIES.indexOf(store.get('difficulty', 'medium'));
@@ -231,6 +237,18 @@ function setMenuLoadout(lo) { loadout = { ...loadout, ...lo }; store.set('loadou
 $('lo-pop').addEventListener('click', (e) => { const b = e.target.closest('.lo-tile'); if (!b) return; setMenuLoadout({ [b.dataset.slot]: b.dataset.w }); });
 paintLoadout();
 
+// ---- optional Gno.land integration (wallet, on-chain profile, leaderboard, trophies, wagers)
+const gnoUi = initGnoUi({
+  getColor: () => color,
+  getSelection: () => ({ map: selMap, mode: selMode, room: $('room').value }),
+  setExtraColors: (list) => { const k = list.join(); if (k !== extraColors.join()) { extraColors = list; paintMenuSwatches(); } },
+  applyProfile: (p) => {
+    $('name').value = p.callsign; store.set('name', p.callsign);
+    color = p.color; store.set('color', color); paintMenuSwatches();
+    setMenuLoadout({ primary: p.primary, secondary: p.secondary });
+  },
+});
+
 function commonOpts() {
   const name = ($('name').value || 'Player').trim().slice(0, 16) || 'Player';
   store.set('name', name);
@@ -270,6 +288,7 @@ async function start(mode) {
   if (game) game.dispose();
   preview.stop();
   game = new Game(renderer, opts);
+  game.onMatchEnd = (res) => gnoUi.onMatchEnd(res, game);
   if (touchMode) game.altInput = true;
   document.body.classList.add('ingame');
   $('menu').style.display = 'none';

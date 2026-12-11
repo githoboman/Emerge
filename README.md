@@ -184,6 +184,19 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
 
+## Gno.land Integration (`onyx-1` Testnet)
+
+Hoptown integrates on-chain progression, identity, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
+
+- **Pure Gno ELO Package (`gno/p/hoptown_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown_elo` — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
+- **Hoptown Realm (`gno/r/hoptown`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/hoptown`
+  - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`).
+  - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported read helpers (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`) for other realms.
+  - **GRC721 Trophy Skins (`HOPTROPHY`)**: mints GRC721 achievement NFTs on combat/victory milestones that unlock exclusive skins in the Hoptown colour picker.
+  - **GNOT Wager / Tournament Rooms**: create and join escrowed `ugnot` stake rooms (`CreateWagerRoom`, `JoinWagerRoom`, `ReportWagerWinner`, `CancelWagerRoom`) with consensus payout and timeout refund.
+- **Wallets (Web & Android APK)**: connect **Adena** on desktop browsers, or use the built-in **Guest Burner Wallet** (BIP-39 mnemonic persisted in `localStorage`) on mobile/APK and extension-free browsers via `src/gno.js`.
+- **Tests**: `node test/gno.mjs` verifies the **GNO.LAND** tab UI, guest wallet persistence, locked trophy skins, Solo vs Bots preservation, and match-end payload emission.
+
 ## Credits
 
 Built by Abdullah Saeed with [Claude](https://claude.ai) (Anthropic) as an AI pair programmer. Commits written together carry a `Co-Authored-By: Claude` trailer. The online robustness work (seniority-based host election, multi-network signalling and the MQTT relay fallback) is my own.

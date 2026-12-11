@@ -955,7 +955,25 @@ export class Game {
         const w = this.players.get(this.match.winner);
         this.hud.announce(w ? (w.isLocal ? 'YOU WIN THE ROUND!' : `${w.name} WINS`) : 'ROUND OVER', `Round ${this.match.round}`);
       }
+      this._emitMatchEnd();
     }
+  }
+
+  // Hands the local player's result to the app (used for optional on-chain recording).
+  _emitMatchEnd() {
+    if (!this.onMatchEnd || this._lastEndRound === this.match.round) return;
+    this._lastEndRound = this.match.round;
+    const L = this.local;
+    if (!L || (L.kills === 0 && L.deaths === 0)) return;
+    const won = this.teams ? (!!this.match.winnerTeam && this.match.winnerTeam === L.team) : this.match.winner === L.id;
+    const kills = Math.min(250, Math.max(0, L.kills | 0));
+    this.onMatchEnd({
+      map: this.mapId, mode: this.mode, kills,
+      deaths: Math.min(250, Math.max(0, L.deaths | 0)),
+      bestStreak: Math.min(kills, Math.max(0, L.best | 0)),
+      score: Math.min(100000, Math.max(0, L.score | 0)),
+      won, roomCode: this.roomCode || '',
+    });
   }
 
   _hostMatch(dt) {
