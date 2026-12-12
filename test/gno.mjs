@@ -16,6 +16,7 @@ check('guest-wallet-address', /GUEST\s+g1[a-z0-9]{6}…[a-z0-9]{4}/.test(status)
 const mn = await p.evaluate(() => (localStorage.getItem('emerge.guestMnemonic') || '').split(' ').length);
 check('guest-mnemonic-persisted', mn === 12, 'words=' + mn);
 // locked skin cannot be picked
+await new Promise(r => setTimeout(r, 400));
 await p.click('#gp-swatches .sw.locked');
 const m = await p.evaluate(() => document.getElementById('gno-msg').textContent);
 check('locked-skin-message', /Locked/i.test(m), m);
