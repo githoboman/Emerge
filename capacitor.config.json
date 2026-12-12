@@ -3,6 +3,6 @@
     "appName":  "Emerge",
     "webDir":  "www",
     "android":  {
-                    "backgroundColor":  "#f6f7f9"
+                    "backgroundColor":  "#F4F2EE"
                 }
 }

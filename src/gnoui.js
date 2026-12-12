@@ -140,6 +140,10 @@ export function initGnoUi(hooks) {
     });
   };
   document.querySelector('.tab[data-tab="gno"]').addEventListener('click', () => { paintWallet(); loadBoards(false); });
+  document.querySelectorAll('.gno-subtab').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.gno-subtab').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.gno-pane').forEach(x => x.classList.toggle('on', x.id === 'gsub-' + b.dataset.gsub));
+  }));
 
   paintWallet();
   autoReconnectWallet().then(async () => { if (getWalletState().connected) { await adoptProfile(); } paintWallet(); }).catch(() => { });

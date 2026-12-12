@@ -168,7 +168,10 @@ function wirePop(btnId, popId) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) set(false); });
 }
 wirePop('rules-btn', 'rules-pop');
-wirePop('lo-btn', 'lo-pop');
+$('lo-btn').addEventListener('click', () => {
+  const t = document.querySelector('.tab[data-tab="armory"]');
+  if (t) t.click();
+});
 wirePop('pause-rules-btn', 'pause-rules-pop');
 $('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = 'ffa'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
 $('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = PLANT_MAPS[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
@@ -226,14 +229,27 @@ let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
 const WTAG = { rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD' };
+function weaponStats(id) {
+  const w = WEAPONS[id];
+  const dmg = Math.min(100, Math.round(((w.damage * (w.pellets || 1)) / 120) * 100));
+  const rpm = Math.min(100, Math.round(((1 / w.interval) / 16) * 100));
+  const mag = Math.min(100, Math.round((w.mag / 32) * 100));
+  return `<div class="w-stats">
+    <div class="w-stat"><span>DMG</span><i><b style="width:${dmg}%"></b></i></div>
+    <div class="w-stat"><span>RATE</span><i><b style="width:${rpm}%"></b></i></div>
+    <div class="w-stat"><span>MAG</span><i><b style="width:${mag}%"></b></i></div>
+  </div>`;
+}
 function paintLoadout() {
-  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small></button>`;
+  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small>${weaponStats(w)}</button>`;
   $('lo-primary').innerHTML = PRIMARIES.map(w => tile(w, 'primary')).join('');
   $('lo-secondary').innerHTML = SECONDARIES.map(w => tile(w, 'secondary')).join('');
-  $('lo-sum').textContent = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`;
+  const sum = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`;
+  $('lo-sum').textContent = sum;
+  if ($('armory-sum')) $('armory-sum').textContent = sum;
 }
 function setMenuLoadout(lo) { loadout = { ...loadout, ...lo }; store.set('loadout', loadout); paintLoadout(); }
-$('lo-pop').addEventListener('click', (e) => { const b = e.target.closest('.lo-tile'); if (!b) return; setMenuLoadout({ [b.dataset.slot]: b.dataset.w }); });
+$('tab-armory').addEventListener('click', (e) => { const b = e.target.closest('.lo-tile'); if (!b) return; setMenuLoadout({ [b.dataset.slot]: b.dataset.w }); });
 paintLoadout();
 
 // ---- optional Gno.land integration (wallet, on-chain profile, leaderboard, trophies, wagers)

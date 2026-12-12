@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Emerge — fast-movement arena FPS</title>
 <meta name="description" content="Emerge: a fast-movement browser arena shooter. Bunny hop, slide, blink and frag your friends. Built with on-chain progression.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M9 8h14v3.5H13v2.75h8.5v3.5H13v2.75h10V24H9z%27 fill=%27%23ffffff%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23FF4655%27/%3E%3Cpath d=%27M9 8h14v3.5H13v2.75h8.5v3.5H13v2.75h10V24H9z%27 fill=%27%23ffffff%27/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,9 +19,10 @@
     </div>
     <nav class="tab-bar" aria-label="Main Navigation">
       <button type="button" class="tab on" data-tab="play">PLAY</button>
+      <button type="button" class="tab" data-tab="armory">ARMORY</button>
+      <button type="button" class="tab" data-tab="gno">GNO.LAND</button>
       <button type="button" class="tab" data-tab="controls">CONTROLS</button>
       <button type="button" class="tab" data-tab="settings">SETTINGS</button>
-      <button type="button" class="tab" data-tab="gno">GNO.LAND</button>
     </nav>
   </header>
 
@@ -35,18 +36,9 @@
               <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
             </div>
             <div class="field lo-field">
-              <span class="mono lbl">LOADOUT</span>
-              <button type="button" class="lo-btn" id="lo-btn" aria-haspopup="true" aria-expanded="false"><span id="lo-sum"></span><b>EDIT</b></button>
-              <div class="gpop lo-pop" id="lo-pop" hidden><div class="pop-head"><span class="mono lbl">LOADOUT · FFA / TDM / CTF</span><button type="button" class="pop-x" data-close="lo-pop" aria-label="Close">✕</button></div>
-                <div class="mono lbl sub">PRIMARY</div><div class="lo-grid" id="lo-primary"></div>
-                <div class="mono lbl sub">SIDEARM</div><div class="lo-grid two" id="lo-secondary"></div>
-                <p class="mono hint">In plant mode you buy weapons instead. Change it in game with <kbd>B</kbd>.</p>
-                <button type="button" class="btn sm" data-close="lo-pop">DONE</button></div>
+              <span class="mono lbl">ACTIVE LOADOUT</span>
+              <button type="button" class="lo-btn" id="lo-btn"><span id="lo-sum"></span><b>ARMORY →</b></button>
             </div>
-          </div>
-          <div class="field swatch-field">
-            <span class="mono lbl">ACCENT</span>
-            <div id="swatches"></div>
           </div>
         </section>
 
@@ -89,6 +81,29 @@
       </section>
     </div>
 
+    <div class="tab-body card subview" id="tab-armory">
+      <div class="armory-head">
+        <div>
+          <span class="mono lbl">ARMORY · FFA / TDM / CTF LOADOUT</span>
+          <h2 id="armory-sum">VX-9 RIFLE + K-12 SIDEARM</h2>
+        </div>
+        <p class="mono hint">In Plant &amp; Defuse you buy weapons in-round with <kbd>B</kbd>.</p>
+      </div>
+      <div class="armory-grid">
+        <div class="armory-weapons">
+          <div class="mono lbl sub">PRIMARY WEAPONS</div>
+          <div class="lo-grid armory-cards" id="lo-primary"></div>
+          <div class="mono lbl sub" style="margin-top:18px">SIDEARMS</div>
+          <div class="lo-grid two armory-cards" id="lo-secondary"></div>
+        </div>
+        <aside class="armory-side">
+          <div class="mono lbl sub">OPERATOR ACCENT &amp; SKINS</div>
+          <p class="mono hint">Pick your avatar &amp; weapon accent. Earn GRC721 trophies on Gno.land to unlock extra skins.</p>
+          <div id="swatches"></div>
+        </aside>
+      </div>
+    </div>
+
     <div class="tab-body card subview" id="tab-controls">
       <div class="binds-head"><span class="mono">CLICK A KEY TO CHANGE IT · ESC CANCELS · BACKSPACE CLEARS</span><button type="button" class="btn ghost sm" id="binds-reset">RESET DEFAULTS</button></div>
       <div class="binds" id="binds"></div>
@@ -96,30 +111,52 @@
     </div>
 
     <div class="tab-body card subview" id="tab-gno">
-      <div class="gno-grid">
-        <div class="gno-col">
-          <div class="mono lbl">WALLET · ONYX-1 TESTNET</div>
-          <div id="gw-status" class="mono hint">Not connected. Playing still works with no wallet.</div>
-          <div class="gno-row"><button type="button" class="btn sm" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
-          <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button></div>
-          <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT MATCH RESULTS</span></label></div>
-          <div class="mono lbl" style="margin-top:10px">ON-CHAIN PROFILE</div>
-          <input id="gp-callsign" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
-          <div id="gp-swatches" class="gp-swatches"></div>
-          <div class="gno-row"><select id="gp-primary"><option value="rifle">RIFLE</option><option value="smg">SMG</option><option value="shotgun">SHOTGUN</option><option value="sniper">SNIPER</option></select><select id="gp-secondary"><option value="pistol">PISTOL</option><option value="hcannon">HAND CANNON</option></select></div>
-          <button type="button" class="btn sm" id="gp-save">SAVE PROFILE ON-CHAIN</button>
-          <p id="gno-msg" class="mono hint"></p>
+      <div class="gno-subbar">
+        <button type="button" class="gno-subtab on" data-gsub="wallet">WALLET &amp; PROFILE</button>
+        <button type="button" class="gno-subtab" data-gsub="board">LEADERBOARD</button>
+        <button type="button" class="gno-subtab" data-gsub="trophies">TROPHIES (GRC721)</button>
+        <button type="button" class="gno-subtab" data-gsub="wagers">GNOT WAGER ROOMS</button>
+      </div>
+
+      <div class="gno-pane on" id="gsub-wallet">
+        <div class="gno-split">
+          <div class="gno-box">
+            <div class="mono lbl">WALLET · ONYX-1 TESTNET</div>
+            <div id="gw-status" class="mono hint">Not connected. Playing still works with no wallet.</div>
+            <div class="gno-row"><button type="button" class="btn sm" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
+            <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button></div>
+            <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT MATCH RESULTS</span></label></div>
+          </div>
+          <div class="gno-box">
+            <div class="mono lbl">ON-CHAIN PROFILE</div>
+            <input id="gp-callsign" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
+            <div id="gp-swatches" class="gp-swatches"></div>
+            <div class="gno-row"><select id="gp-primary"><option value="rifle">RIFLE</option><option value="smg">SMG</option><option value="shotgun">SHOTGUN</option><option value="sniper">SNIPER</option></select><select id="gp-secondary"><option value="pistol">PISTOL</option><option value="hcannon">HAND CANNON</option></select></div>
+            <button type="button" class="btn sm go-gno" id="gp-save">SAVE PROFILE ON-CHAIN</button>
+            <p id="gno-msg" class="mono hint"></p>
+          </div>
         </div>
-        <div class="gno-col">
-          <div class="mono lbl">LEADERBOARD <button type="button" class="mini" id="lb-reload">RELOAD</button> <a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB</a></div>
+      </div>
+
+      <div class="gno-pane" id="gsub-board">
+        <div class="gno-box">
+          <div class="gno-pane-head"><span class="mono lbl">GLOBAL ELO LEADERBOARD</span><div class="gno-row"><button type="button" class="mini" id="lb-reload">RELOAD</button><a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB ↗</a></div></div>
           <div id="lb-body" class="lb-body mono">Loading…</div>
-          <div class="mono lbl" style="margin-top:10px">TROPHIES (GRC721) · SKINS</div>
+        </div>
+      </div>
+
+      <div class="gno-pane" id="gsub-trophies">
+        <div class="gno-box">
+          <div class="mono lbl" style="margin-bottom:10px">ACHIEVEMENT TROPHIES (GRC721) · UNLOCKABLE SKINS</div>
           <div id="tr-body" class="tr-body"></div>
         </div>
-        <div class="gno-col">
-          <div class="mono lbl">GNOT WAGER ROOMS</div>
-          <div class="gno-row"><input id="wg-stake" type="number" min="0.1" step="0.1" value="1"><button type="button" class="btn sm" id="wg-create">CREATE FOR ROOM</button></div>
-          <p class="mono hint">Uses the ROOM CODE field, the selected map &amp; mode. Stake is escrowed in the realm; joiners match it.</p>
+      </div>
+
+      <div class="gno-pane" id="gsub-wagers">
+        <div class="gno-box">
+          <div class="mono lbl" style="margin-bottom:8px">GNOT WAGER ROOMS (ESCROWED)</div>
+          <div class="gno-row"><input id="wg-stake" type="number" min="0.1" step="0.1" value="1"><button type="button" class="btn sm go-gno" id="wg-create">CREATE FOR ROOM</button></div>
+          <p class="mono hint" style="margin-top:8px">Uses your Online Room code, selected map &amp; mode. Stake is escrowed in the realm; joiners match it.</p>
           <div id="wg-body" class="lb-body mono">Loading…</div>
         </div>
       </div>
