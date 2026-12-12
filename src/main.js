@@ -41,14 +41,13 @@ function updateTouchMode() {
   if (game && touchMode) game.altInput = true;
 }
 updateTouchMode();
-if (savedQuality == null && touchMode) settings.quality = 'low';
 if (coarseMq && coarseMq.addEventListener) coarseMq.addEventListener('change', updateTouchMode);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
 function applyQuality() {
   const dpr = window.devicePixelRatio || 1;
   const q = settings.quality;
-  renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1) * 0.75 : q === 'high' ? Math.min(dpr, 1.5) : Math.min(dpr, 1));
+  renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1.25) : q === 'high' ? Math.min(dpr, 2.5) : Math.min(dpr, 2));
   renderer.shadowMap.enabled = q !== 'low';
   renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   if (game) {
