@@ -128,7 +128,7 @@ Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automat
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (1.48 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (1.57 MB, signed release APK)
 
 ### Sideloading on Android
 
