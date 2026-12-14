@@ -12,6 +12,9 @@
 <canvas id="game"></canvas>
 
 <div id="menu">
+  <canvas id="preview"></canvas>
+  <div class="menu-shade"></div>
+
   <header class="topbar">
     <div class="brand">
       <h1 class="logo">EMERGE</h1>
@@ -28,57 +31,63 @@
 
   <main class="lobby">
     <div class="tab-body on" id="tab-play">
-      <div class="play-col">
-        <section class="card pilot-card">
-          <div class="pilot-top">
-            <div class="field">
-              <label class="mono" for="name">CALLSIGN</label>
-              <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
-            </div>
-            <div class="field lo-field">
-              <span class="mono lbl">ACTIVE LOADOUT</span>
-              <button type="button" class="lo-btn" id="lo-btn"><span id="lo-sum"></span><b>ARMORY →</b></button>
-            </div>
+      <section class="card launch-dock">
+        <div class="dock-pilot">
+          <div class="field">
+            <label class="mono" for="name">CALLSIGN <b id="pilot-verified" hidden>✓ ON-CHAIN</b></label>
+            <input id="name" maxlength="16" autocomplete="off" spellcheck="false">
           </div>
-        </section>
-
-        <div class="modes-pair">
-          <section class="card solo">
-            <div class="card-head"><span class="num">01</span><h2>SOLO VS BOTS</h2></div>
-            <div class="field">
-              <label class="mono" for="bots">BOTS <b id="bots-val"></b></label>
-              <input id="bots" type="range" min="0" max="9" step="1">
-            </div>
-            <div class="field">
-              <span class="mono lbl">DIFFICULTY</span>
-              <div class="seg" id="diff-seg"><button type="button" data-d="0">EASY</button><button type="button" data-d="1">MEDIUM</button><button type="button" data-d="2">HARD</button><button type="button" data-d="3">LEGEND</button></div>
-            </div>
-            <button id="play-bots" class="go">PLAY <span>→</span></button>
-          </section>
-
-          <section class="card online">
-            <div class="card-head"><span class="num">02</span><h2>ONLINE ROOM</h2></div>
-            <div class="field">
-              <label class="mono" for="room">ROOM CODE</label>
-              <input id="room" maxlength="12" placeholder="EMPTY = NEW ROOM" autocomplete="off" spellcheck="false">
-            </div>
-            <p class="mono hint" id="room-hint">P2P room with selected map &amp; mode. Share link or code.</p>
-            <button id="play-online" class="go alt">CREATE / JOIN <span>→</span></button>
-            <p id="status" class="mono hint"></p>
-          </section>
+          <button type="button" class="lo-chip" id="lo-btn" title="Open Armory"><small class="mono">LOADOUT</small><span id="lo-sum"></span><b>ARMORY →</b></button>
         </div>
-      </div>
 
-      <section class="win preview">
-        <div class="win-bar"><span class="mono" id="win-title">MAP_01 / MAPLE COURT</span><b class="mono live-tag">LIVE</b></div>
-        <canvas id="preview"></canvas>
-        <div class="win-foot">
-          <div class="mapsel" id="map-sel"></div>
-          <div class="mode-row"><span class="mono lbl">MODE</span><div class="seg seg4" id="mode-seg"><button type="button" data-m="ffa">FFA</button><button type="button" data-m="tdm">TDM</button><button type="button" data-m="ctf">CTF</button><button type="button" data-m="plant">PLANT</button></div><button type="button" class="gear" id="rules-btn" title="Match rules" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button></div>
-          <div class="gpop" id="rules-pop" hidden><div class="pop-head"><span class="mono lbl">MATCH RULES</span><button type="button" class="pop-x" data-close="rules-pop" aria-label="Close">✕</button></div><div class="rules" id="rules"></div><button type="button" class="btn sm" data-close="rules-pop">DONE</button></div>
+        <div class="play-subbar" role="tablist">
+          <button type="button" class="play-sub on" data-psub="solo">SOLO</button>
+          <button type="button" class="play-sub" data-psub="online">ONLINE</button>
+          <button type="button" class="play-sub" data-psub="arena">MAP &amp; MODE</button>
+        </div>
+
+        <div class="play-pane on" id="psub-solo">
+          <button type="button" class="arena-pill" data-goto-arena><span class="mono" id="arena-sum-solo">MAPLE COURT · FFA</span><b>CHANGE →</b></button>
+          <div class="field">
+            <label class="mono" for="bots">BOTS <b id="bots-val"></b></label>
+            <input id="bots" type="range" min="0" max="9" step="1">
+          </div>
+          <div class="field">
+            <span class="mono lbl">DIFFICULTY</span>
+            <div class="seg" id="diff-seg"><button type="button" data-d="0">EASY</button><button type="button" data-d="1">MEDIUM</button><button type="button" data-d="2">HARD</button><button type="button" data-d="3">LEGEND</button></div>
+          </div>
+          <button id="play-bots" class="go">PLAY SOLO <span>→</span></button>
+        </div>
+
+        <div class="play-pane" id="psub-online">
+          <button type="button" class="arena-pill" data-goto-arena><span class="mono" id="arena-sum-online">MAPLE COURT · FFA</span><b>CHANGE →</b></button>
+          <div class="field">
+            <label class="mono" for="room">ROOM CODE</label>
+            <input id="room" maxlength="12" placeholder="EMPTY = NEW ROOM" autocomplete="off" spellcheck="false">
+          </div>
+          <p class="mono hint" id="room-hint">Peer-to-peer room using your selected map &amp; mode. Share the code or invite link.</p>
+          <button id="play-online" class="go alt">CREATE / JOIN ROOM <span>→</span></button>
+          <p id="status" class="mono hint"></p>
+        </div>
+
+        <div class="play-pane" id="psub-arena">
+          <div class="field">
+            <span class="mono lbl">SELECT ARENA</span>
+            <div class="mapsel" id="map-sel"></div>
+          </div>
+          <div class="field" style="position:relative;margin-bottom:8px">
+            <span class="mono lbl">GAME MODE &amp; RULES</span>
+            <div class="mode-row"><div class="seg seg4" id="mode-seg"><button type="button" data-m="ffa">FFA</button><button type="button" data-m="tdm">TDM</button><button type="button" data-m="ctf">CTF</button><button type="button" data-m="plant">PLANT</button></div><button type="button" class="gear" id="rules-btn" title="Match rules" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button></div>
+            <div class="gpop" id="rules-pop" hidden><div class="pop-head"><span class="mono lbl">MATCH RULES</span><button type="button" class="pop-x" data-close="rules-pop" aria-label="Close">✕</button></div><div class="rules" id="rules"></div><button type="button" class="btn sm" data-close="rules-pop">DONE</button></div>
+          </div>
           <p class="mono hint" id="mode-blurb"></p>
         </div>
       </section>
+
+      <button type="button" class="stage-badge" data-goto-arena title="Change map or game mode">
+        <b class="mono live-tag">LIVE 3D</b>
+        <span class="mono" id="win-title">MAP_01 / MAPLE COURT</span>
+      </button>
     </div>
 
     <div class="tab-body card subview" id="tab-armory">
@@ -110,53 +119,87 @@
       <p class="mono hint" id="binds-warn"></p>
     </div>
 
-    <div class="tab-body card subview" id="tab-gno">
+    <div class="tab-body card subview gno-shell" id="tab-gno">
+      <div class="gno-overview mono" id="gno-overview">ONYX-1 REALM · LOADING LIVE STATS…</div>
       <div class="gno-subbar">
-        <button type="button" class="gno-subtab on" data-gsub="wallet">WALLET &amp; PROFILE</button>
+        <button type="button" class="gno-subtab on" data-gsub="wallet">WALLET</button>
+        <button type="button" class="gno-subtab" data-gsub="profile">PROFILE</button>
         <button type="button" class="gno-subtab" data-gsub="board">LEADERBOARD</button>
-        <button type="button" class="gno-subtab" data-gsub="trophies">TROPHIES (GRC721)</button>
-        <button type="button" class="gno-subtab" data-gsub="wagers">GNOT WAGER ROOMS</button>
+        <button type="button" class="gno-subtab" data-gsub="trophies">TROPHIES</button>
+        <button type="button" class="gno-subtab" data-gsub="wagers">WAGERS</button>
       </div>
+      <p id="gno-msg" class="mono hint gno-toast"></p>
 
       <div class="gno-pane on" id="gsub-wallet">
-        <div class="gno-split">
-          <div class="gno-box">
-            <div class="mono lbl">WALLET · ONYX-1 TESTNET</div>
-            <div id="gw-status" class="mono hint">Not connected. Playing still works with no wallet.</div>
-            <div class="gno-row"><button type="button" class="btn sm" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
-            <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button></div>
-            <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT MATCH RESULTS</span></label></div>
+        <div class="gno-box">
+          <div class="mono lbl">AUTO GUEST WALLET · NO EXTENSION REQUIRED ON MOBILE APK</div>
+          <div id="gw-status" class="mono gno-statbox">Initializing local player wallet…</div>
+          <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
+          <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button><button type="button" class="btn sm ghost" id="gw-seed-btn">SEED PHRASE</button></div>
+          <div id="gw-seed-box" class="gno-seed" hidden>
+            <input id="gw-seed-in" placeholder="Paste 12/24-word mnemonic to import, or copy yours" autocomplete="off" spellcheck="false">
+            <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-seed-import">IMPORT SEED</button><button type="button" class="btn sm ghost" id="gw-seed-show">REVEAL CURRENT SEED</button></div>
           </div>
-          <div class="gno-box">
-            <div class="mono lbl">ON-CHAIN PROFILE</div>
-            <input id="gp-callsign" maxlength="16" placeholder="CALLSIGN" autocomplete="off" spellcheck="false">
-            <div id="gp-swatches" class="gp-swatches"></div>
-            <div class="gno-row"><select id="gp-primary"><option value="rifle">RIFLE</option><option value="smg">SMG</option><option value="shotgun">SHOTGUN</option><option value="sniper">SNIPER</option></select><select id="gp-secondary"><option value="pistol">PISTOL</option><option value="hcannon">HAND CANNON</option></select></div>
-            <button type="button" class="btn sm go-gno" id="gp-save">SAVE PROFILE ON-CHAIN</button>
-            <p id="gno-msg" class="mono hint"></p>
+          <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT FINISHED MATCHES (QUEUES IF UNFUNDED)</span></label></div>
+          <button type="button" class="btn sm go-gno" id="gw-sync" hidden>SYNC QUEUED MATCHES ON-CHAIN</button>
+        </div>
+      </div>
+
+      <div class="gno-pane" id="gsub-profile">
+        <div class="gno-box">
+          <div class="mono lbl">ON-CHAIN CALLSIGN, SKIN &amp; DEFAULT LOADOUT</div>
+          <input id="gp-callsign" maxlength="16" placeholder="CHOOSE CALLSIGN" autocomplete="off" spellcheck="false">
+          <div class="gno-row"><select id="gp-primary"><option value="rifle">VX-9 RIFLE</option><option value="smg">HORNET SMG</option><option value="shotgun">BREACHER-8</option><option value="sniper">LR-7 LONGBOLT</option></select><select id="gp-secondary"><option value="pistol">K-12 SIDEARM</option><option value="hcannon">HAMMER .50</option></select></div>
+          <span class="mono lbl" style="margin-top:4px">SKIN COLOUR (6 TROPHY SKINS UNLOCK VIA ACHIEVEMENTS)</span>
+          <div id="gp-swatches" class="gp-swatches"></div>
+          <button type="button" class="btn sm go-gno" id="gp-save">SAVE PROFILE ON-CHAIN</button>
+          <div class="gno-lookup">
+            <span class="mono lbl">CALLSIGN REGISTRY LOOKUP</span>
+            <div class="gno-row"><input id="gp-lookup-in" maxlength="16" placeholder="SEARCH CALLSIGN (E.G. Vault12)" autocomplete="off" spellcheck="false"><button type="button" class="btn sm ghost" id="gp-lookup-btn" style="flex:0 0 auto">LOOKUP</button></div>
+            <div id="gp-lookup-out" class="mono hint" style="margin:0"></div>
           </div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-board">
         <div class="gno-box">
-          <div class="gno-pane-head"><span class="mono lbl">GLOBAL ELO LEADERBOARD</span><div class="gno-row"><button type="button" class="mini" id="lb-reload">RELOAD</button><a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB ↗</a></div></div>
+          <div class="gno-pane-head">
+            <select id="lb-filter" style="width:auto;min-width:170px;padding:6px 10px;font-size:11.5px">
+              <option value="">GLOBAL TOP 20</option>
+              <option value="map:maple">MAP · MAPLE COURT</option>
+              <option value="map:sunstone">MAP · SUNSTONE</option>
+              <option value="map:drill">MAP · DRILL HALL</option>
+              <option value="map:saltworks">MAP · SALTWORKS</option>
+              <option value="mode:ffa">MODE · FFA</option>
+              <option value="mode:tdm">MODE · TDM</option>
+              <option value="mode:ctf">MODE · CTF</option>
+              <option value="mode:plant">MODE · PLANT</option>
+            </select>
+            <div class="gno-row"><button type="button" class="mini" id="lb-reload">RELOAD</button><a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB ↗</a></div>
+          </div>
           <div id="lb-body" class="lb-body mono">Loading…</div>
+          <span class="mono lbl" style="margin-top:6px">RECENT RECORDED MATCHES</span>
+          <div id="lb-matches" class="lb-body mono">Loading…</div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-trophies">
         <div class="gno-box">
-          <div class="mono lbl" style="margin-bottom:10px">ACHIEVEMENT TROPHIES (GRC721) · UNLOCKABLE SKINS</div>
+          <div class="mono lbl" style="margin-bottom:6px">ACHIEVEMENT TROPHIES (GRC721 · $EMTROPHY)</div>
           <div id="tr-body" class="tr-body"></div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-wagers">
         <div class="gno-box">
-          <div class="mono lbl" style="margin-bottom:8px">GNOT WAGER ROOMS (ESCROWED)</div>
-          <div class="gno-row"><input id="wg-stake" type="number" min="0.1" step="0.1" value="1"><button type="button" class="btn sm go-gno" id="wg-create">CREATE FOR ROOM</button></div>
-          <p class="mono hint" style="margin-top:8px">Uses your Online Room code, selected map &amp; mode. Stake is escrowed in the realm; joiners match it.</p>
+          <div class="mono lbl" style="margin-bottom:2px">CREATE ESCROWED GNOT WAGER ROOM</div>
+          <div class="gno-row">
+            <input id="wg-room" maxlength="12" placeholder="ROOM CODE (AUTO IF EMPTY)" autocomplete="off" spellcheck="false" style="flex:1.2">
+            <select id="wg-max" style="flex:0.8"><option value="2">1v1 (2 MAX)</option><option value="4">4 PLAYERS</option><option value="6">6 PLAYERS</option></select>
+            <input id="wg-stake" type="number" min="0.1" step="0.1" value="1" title="Stake in GNOT" style="flex:0.7">
+          </div>
+          <button type="button" class="btn sm go-gno" id="wg-create">ESCROW STAKE &amp; CREATE ROOM</button>
+          <p class="mono hint" style="margin:0">Uses your selected Arena &amp; Mode. Joiners match the GNOT stake; consensus pays out the pot.</p>
           <div id="wg-body" class="lb-body mono">Loading…</div>
         </div>
       </div>

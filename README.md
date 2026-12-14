@@ -1,6 +1,6 @@
 # Emerge
 
-A fast-movement multiplayer arena shooter built with Three.js — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls. Features on-chain progression, leaderboards, and wager rooms.
+A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
 - **Play in Browser:** https://fast-na-ana.github.io/emerge/
 - **Live Gno.land Realm (`onyx-1`):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
@@ -10,7 +10,7 @@ A fast-movement multiplayer arena shooter built with Three.js — playable in th
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
 ![Android APK](https://img.shields.io/badge/Android-APK_v2.0.0-3DDC84?style=flat-square&logo=android&logoColor=white)
-![On-Chain](https://img.shields.io/badge/On--Chain-Progression-00d4aa?style=flat-square&logo=blockchain&logoColor=white)
+![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads

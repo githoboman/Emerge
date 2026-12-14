@@ -145,7 +145,10 @@ function paintSel() {
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
   document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === selMode));
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
-  $('win-title').textContent = `MAP_0${mi + 1} / ${MAP_LIST[mi].name}`;
+  const arenaLabel = `${MAP_LIST[mi].name.toUpperCase()} · ${selMode.toUpperCase()}`;
+  $('win-title').textContent = `MAP_0${mi + 1} / ${MAP_LIST[mi].name.toUpperCase()} · ${selMode.toUpperCase()}`;
+  if ($('arena-sum-solo')) $('arena-sum-solo').textContent = arenaLabel;
+  if ($('arena-sum-online')) $('arena-sum-online').textContent = arenaLabel;
   $('mode-blurb').textContent = `${MODES[selMode].name}: ${MODES[selMode].blurb} ${MAP_LIST[mi].blurb} Rules: ${rulesSummary(selMode, rulesFor(selMode))}.`;
   document.querySelectorAll('#pause-map-seg button').forEach(b => b.classList.toggle('on', b.dataset.map === pMap));
   document.querySelectorAll('#pause-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === pMode));
@@ -172,6 +175,16 @@ $('lo-btn').addEventListener('click', () => {
   const t = document.querySelector('.tab[data-tab="armory"]');
   if (t) t.click();
 });
+function setPlaySub(id) {
+  document.querySelectorAll('.play-sub').forEach(x => x.classList.toggle('on', x.dataset.psub === id));
+  document.querySelectorAll('.play-pane').forEach(x => x.classList.toggle('on', x.id === 'psub-' + id));
+}
+document.querySelectorAll('.play-sub').forEach(b => b.addEventListener('click', () => setPlaySub(b.dataset.psub)));
+document.querySelectorAll('[data-goto-arena]').forEach(b => b.addEventListener('click', () => {
+  const playTab = document.querySelector('.tab[data-tab="play"]');
+  if (playTab && !playTab.classList.contains('on')) playTab.click();
+  setPlaySub('arena');
+}));
 wirePop('pause-rules-btn', 'pause-rules-pop');
 $('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = 'ffa'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
 $('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = PLANT_MAPS[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
@@ -255,7 +268,17 @@ paintLoadout();
 // ---- optional Gno.land integration (wallet, on-chain profile, leaderboard, trophies, wagers)
 const gnoUi = initGnoUi({
   getColor: () => color,
+  getCallsign: () => $('name').value,
+  getLoadout: () => ({ ...loadout }),
   getSelection: () => ({ map: selMap, mode: selMode, room: $('room').value }),
+  setRoom: (code) => { $('room').value = normRoom(code); },
+  launchOnline: (code, mapId, modeId) => {
+    if (mapId && MAP_LIST.some(m => m.id === mapId)) { selMap = mapId; store.set('map', selMap); preview.setMap(selMap); }
+    if (modeId && MODES[modeId]) { selMode = modeId; store.set('mode', selMode); }
+    $('room').value = normRoom(code);
+    paintSel();
+    $('play-online').click();
+  },
   setExtraColors: (list) => { const k = list.join(); if (k !== extraColors.join()) { extraColors = list; paintMenuSwatches(); } },
   applyProfile: (p) => {
     $('name').value = p.callsign; store.set('name', p.callsign);

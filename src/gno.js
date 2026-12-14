@@ -136,7 +136,7 @@ export async function abciQuery(path, dataStr = '') {
 
 // Evaluates a read-only Gno expression via vm/qeval and extracts the Go string literal.
 export async function qevalString(expr) {
-  const raw = await abciQuery('vm/qeval', `${REALM_PATH}\n${expr}`);
+  const raw = await abciQuery('vm/qeval', `${REALM_PATH}.${expr}`);
   // Output format: ("<escaped string>" string)
   const trimmed = raw.trim();
   const start = trimmed.indexOf('"');
@@ -242,7 +242,7 @@ export async function connectAdena() {
 }
 
 export function disconnectWallet() {
-  try { localStorage.removeItem(WALLET_TYPE_KEY); } catch { }
+  try { localStorage.setItem(WALLET_TYPE_KEY, 'off'); } catch { }
   walletState.connected = false;
   walletState.type = null;
   walletState.address = '';
@@ -256,12 +256,12 @@ export function disconnectWallet() {
 export async function autoReconnectWallet() {
   let saved = '';
   try { saved = localStorage.getItem(WALLET_TYPE_KEY) || ''; } catch { }
+  if (saved === 'off') return null;
   if (saved === 'adena' && typeof window !== 'undefined' && window.adena) {
     try { return await connectAdena(); } catch { }
   }
-  if (saved === 'guest' && getGuestMnemonic()) {
-    try { return await connectGuestWallet(); } catch { }
-  }
+  // Auto-provision or restore Guest Wallet silently so mobile APK & web users never have to click Connect Wallet
+  try { return await connectGuestWallet(); } catch { }
   return null;
 }
 
@@ -409,13 +409,15 @@ export function buildSignedTxBytes({ msg, gasWanted, gasFeeAmount, pubKey, signa
 }
 
 // ------------------------------------------------------------------ Unified Realm Call (Adena or Guest Wallet)
-export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 5_000_000) {
+export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 16_000_000) {
   if (!walletState.connected || !walletState.address) {
-    throw new Error('Connect Adena or Guest Wallet first');
+    await connectGuestWallet();
   }
   const strArgs = args.map(a => String(a));
-  const sendStr = sendUgnot > 0 ? `${Math.round(sendUgnot)}ugnot` : '';
-  const gasFeeAmount = 1_000_000; // 1 GNOT standard testnet max fee (0.2 ugnot/gas)
+  const sendAmt = sendUgnot > 0 ? Math.round(sendUgnot) : 0;
+  const sendStr = sendAmt > 0 ? `${sendAmt}ugnot` : '';
+  const gasFeeAmount = 1_000_000; // 1 GNOT fee covers up to 16M gas on onyx-1
+  const defaultMaxDeposit = '5000000ugnot';
 
   if (walletState.type === 'adena') {
     if (!window.adena) throw new Error('Adena extension unavailable');
@@ -426,6 +428,7 @@ export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 5_00
           value: {
             caller: walletState.address,
             send: sendStr,
+            max_deposit: defaultMaxDeposit,
             pkg_path: REALM_PATH,
             func,
             args: strArgs,
@@ -444,17 +447,20 @@ export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 5_00
 
   // Guest Wallet direct signing & broadcast_tx_commit
   const acct = await fetchAccountInfo(walletState.address);
-  const needed = gasFeeAmount + (sendUgnot > 0 ? Math.round(sendUgnot) : 0);
-  if (acct.balanceUgnot < needed) {
+  const minStorageReserve = 1_600_000; // ~1.6 GNOT covers RecordMatch (~1.46 GNOT) or SetProfile (~0.58 GNOT)
+  const minNeeded = gasFeeAmount + sendAmt + minStorageReserve;
+  if (acct.balanceUgnot < minNeeded) {
     throw new Error(
-      `Guest wallet needs at least ${formatGnot(needed)} (current: ${formatGnot(acct.balanceUgnot)}). Copy your g1 address and fund it via the Testnet Faucet.`
+      `Wallet needs ~${formatGnot(minNeeded)} for gas + Gno storage deposit (balance: ${formatGnot(acct.balanceUgnot)}). Copy your g1 address and request free GNOT from the Testnet Faucet.`
     );
   }
+  const maxDepositAmt = Math.min(5_000_000, acct.balanceUgnot - gasFeeAmount - sendAmt);
+  const maxDepositStr = maxDepositAmt > 0 ? `${maxDepositAmt}ugnot` : '';
 
   const msg = {
     caller: walletState.address,
     send: sendStr,
-    maxDeposit: '',
+    maxDeposit: maxDepositStr,
     pkgPath: REALM_PATH,
     func,
     args: strArgs,
