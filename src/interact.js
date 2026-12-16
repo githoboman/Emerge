@@ -10,20 +10,73 @@ export const PICKUPS = {
   nectar: { name: 'NECTAR', color: '#ffb52e', back: 16, text: 'FULL HEALTH' },
   kit: { name: 'GEAR CACHE', color: '#4fd1ff', back: 20, text: 'FRAGS + BLINK RELOADED' },
   amp: { name: 'SUGAR RUSH', color: '#ff4fa3', back: 45, text: '1.5x DAMAGE FOR 10 SECONDS' },
+  jet: { name: 'JETPACK', color: '#ff7a2e', back: 30, text: 'HOLD JUMP IN THE AIR TO FLY' },
 };
 export const AMP = { time: 10, mul: 1.5 };
+// the jetpack only adds its own push on top of normal movement while it burns: src/movement.js knows nothing about it
+export const JET = { fuel: 4.5, life: 20, push: 46, rise: 6.8, side: 15, speed: 10.5, ceiling: 9 };
 const ZIP_SPEED = 15, HANG = 0.25, SAG = 0.9;
 
 const mats = {};
 const M = (k, o, T = THREE.MeshStandardMaterial) => mats[k] || (mats[k] = new T(o));
+
+// the pack itself, worn on the back or spinning on its pickup spot
+export function jetMesh() {
+  const g = new THREE.Group(), red = M('jt-r', { color: '#e8452c', roughness: 0.35, metalness: 0.15 }), cream = M('jt-c', { color: '#fff3d6', roughness: 0.4 }), steel = M('jt-s', { color: '#8d98a5', roughness: 0.3, metalness: 0.8 }), sun = M('jt-y', { color: '#ffc629', emissive: '#c98a00', emissiveIntensity: 0.4, roughness: 0.4 });
+  const add = (geo, mat, s, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); m.rotation.set(...r); m.castShadow = true; g.add(m); return m; };
+  for (const x of [-0.12, 0.12]) { add(GEO.cyl, red, [0.095, 0.34, 0.095], [x, 0.02, 0]); add(GEO.sph, cream, [0.095, 0.1, 0.095], [x, 0.19, 0]); add(GEO.cyl, cream, [0.099, 0.05, 0.099], [x, 0.03, 0]); add(GEO.cone, steel, [0.085, 0.13, 0.085], [x, -0.2, 0]); add(GEO.box, red, [0.025, 0.16, 0.13], [x * 1.9, -0.06, 0.01], [0.3, 0, 0]); }
+  add(GEO.box, steel, [0.13, 0.2, 0.08], [0, 0.04, -0.02]); add(GEO.sphLo, sun, [0.045, 0.045, 0.03], [0, 0.07, 0.05]);
+  return g;
+}
 
 export class Interactions {
   constructor(game) {
     this.g = game; const map = game.map;
     this.group = new THREE.Group(); game.scene.add(this.group);
     this.zips = (map.zips || []).map(z => this._zip(z));
-    this.items = (map.pickups || []).map((p, i) => this._item(p, i));
+    this.items = (map.pickups || []).concat((map.jets || []).map(q => ({ kind: 'jet', pos: this._stand(q) }))).map((p, i) => this._item(p, i));
     this.reset();
+  }
+
+  // the walkable spot nearest to a wish point, so a pack never hides inside a wall
+  _stand(q) {
+    let best = q, bd = Infinity;
+    for (const n of (this.g.map.nav && this.g.map.nav.nodes) || []) { const p = n.p || n.pos || n; const d = Math.hypot(p[0] - q[0], (p[1] - q[1]) * 2, p[2] - q[2]); if (d < bd) { bd = d; best = [p[0], p[1], p[2]]; } }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- jetpack: one fixed step of thrust, before the normal movement step
+  jet(p, inp, dt) {
+    if (!p.jet) return;
+    const ms = p.ms, g = this.g; p.jetOn = false; p.jetLeft -= dt;
+    if (p.jetLeft <= 0 || p.jet < 0.01) { this.dropJet(p); return; }
+    p.jetAir = ms.onGround || ms.onLadder ? 0 : (p.jetAir || 0) + dt;
+    if (!inp.jump || p.jetAir < 0.14) return;
+    const down = g.world.raycast(ms.pos[0], ms.pos[1] + 0.1, ms.pos[2], 0, -1, 0, JET.ceiling + 4), high = down ? down.t : JET.ceiling + 4;
+    p.jet = Math.max(0.001, p.jet - dt); p.jetOn = true;
+    const top = high > JET.ceiling ? -0.6 : JET.rise * Math.min(1, (JET.ceiling - high) / 2 + 0.15);
+    if (ms.vel[1] < top) ms.vel[1] = Math.min(top, ms.vel[1] + JET.push * dt);
+    const s = Math.sin(inp.yaw), c = Math.cos(inp.yaw), x = -s * inp.fwd + c * inp.right, z = -c * inp.fwd - s * inp.right, l = Math.hypot(x, z);
+    if (l > 0.01) { const along = (ms.vel[0] * x + ms.vel[2] * z) / l; if (along < JET.speed) { ms.vel[0] += x / l * JET.side * dt; ms.vel[2] += z / l * JET.side * dt; } }
+  }
+  dropJet(p) {
+    if (!p.jet) return; p.jet = 0; p.jetOn = false;
+    const q = this.g.posOf(p); this.g.effects.burst([q[0], q[1] + 1.2, q[2]], 10, '#e8452c', 2.5, 0.7); this.g.effects.smoke([q[0], q[1] + 1.2, q[2]], [0, 0.6, 0], '#8a8580', 0.9, 0.4);
+    if (p.isLocal && p.alive) { sfx.dry(); this.g.hud.notice('JETPACK EMPTY'); }
+  }
+  hasJet(p) { return p.ms ? p.jet > 0 : !!p.rj; }
+  burning(p) { return p.alive && (p.ms ? p.jet > 0 && !!p.jetOn : p.rj === 2); }
+  // fire, smoke and sound behind everyone who is flying
+  _flames(p, dt) {
+    if (!this.burning(p)) { p.jetSnd = 0; return; }
+    const g = this.g, q = g.posOf(p), y = p.isLocal ? g.view.yaw : p.yaw, b = [Math.sin(y), Math.cos(y)], r = [Math.cos(y), -Math.sin(y)], low = g.settings.quality === 'low';
+    p.jetAcc = (p.jetAcc || 0) + dt * (low ? 45 : 90);
+    while (p.jetAcc > 1) {
+      p.jetAcc--; const s = Math.random() < 0.5 ? -0.13 : 0.13, o = [q[0] + b[0] * 0.3 + r[0] * s, q[1] + 0.92, q[2] + b[1] * 0.3 + r[1] * s], j = () => (Math.random() - 0.5) * 0.9, v = p.ms ? p.ms.vel : p.rvel || [0, 0, 0];
+      g.effects.glow.add(o, [v[0] * 0.6 + j(), v[1] * 0.4 - 5 - Math.random() * 3, v[2] * 0.6 + j()], Math.random() < 0.4 ? '#fff0a8' : Math.random() < 0.6 ? '#ff9a2e' : '#ff5a1e', 0.18 + Math.random() * 0.16, 0.2 + Math.random() * 0.14, { grav: 0, drag: 1.5 });
+      if (Math.random() < 0.16) g.effects.smoke([o[0], o[1] - 0.7, o[2]], [j(), -1.4, j()], '#d9d2c6', 0.7, 0.28, 2.6, 0.3);
+    }
+    p.jetSnd = (p.jetSnd || 0) - dt; if (p.jetSnd <= 0) { p.jetSnd = 0.11; sfx.jet(p.isLocal ? null : q); }
   }
 
   // ---------------------------------------------------------------- ziplines
@@ -78,13 +131,14 @@ export class Interactions {
     if (def.kind === 'nectar') { add(GEO.sph, body, [0.32, 0.34, 0.32]); add(GEO.cone, body, [0.26, 0.42, 0.26], [0, 0.36, 0]); add(GEO.box, white, [0.3, 0.09, 0.05], [0, 0, 0.3]); add(GEO.box, white, [0.09, 0.3, 0.05], [0, 0, 0.3]); }
     if (def.kind === 'kit') { add(GEO.box, body, [0.62, 0.42, 0.42]); add(GEO.box, white, [0.66, 0.08, 0.46], [0, 0.08, 0]); add(GEO.tor, white, [0.14, 0.14, 0.2], [0, 0.26, 0]); }
     if (def.kind === 'amp') { add(new THREE.OctahedronGeometry(0.42), body, [0.8, 1.15, 0.8]); add(GEO.torThin, white, 0.55, [0, 0, 0], [Math.PI / 2, 0, 0]); add(GEO.torThin, white, 0.55, [0, 0, 0], [0.4, 0.5, 0]); }
+    if (def.kind === 'jet') { const j = jetMesh(); j.scale.setScalar(1.75); spin.add(j); }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 30), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
     return { i, kind: def.kind, pos: def.pos, spin, ring, back: 0, ask: 0 };
   }
   get active() { return !this.g.plant; }
   ready(it) { return this.g.time >= it.back; }
-  wants(p, it) { return it.kind === 'amp' || (it.kind === 'nectar' ? p.hp < PLAYER.maxHealth - 1 : p.nades < GRENADE.max || p.blinkCd > 0.5); }
-  reset() { for (const it of this.items) it.back = it.kind === 'amp' ? this.g.time + 20 : 0; for (const p of this.g.players.values()) p.ampUntil = 0; }
+  wants(p, it) { return it.kind === 'amp' || (it.kind === 'jet' && (p.ms ? !(p.jet > JET.fuel * 0.5) : !p.rj)) || it.kind !== 'jet' && (it.kind === 'nectar' ? p.hp < PLAYER.maxHealth - 1 : p.nades < GRENADE.max || p.blinkCd > 0.5); }
+  reset() { for (const it of this.items) it.back = it.kind === 'amp' ? this.g.time + 20 : 0; for (const p of this.g.players.values()) { p.ampUntil = 0; p.jet = 0; p.jetOn = false; p.rj = 0; } }
 
   take(it, id) {        // host only
     const p = this.g.players.get(id); if (!p || !p.alive || p.afk || !this.ready(it) || !this.active) return;
@@ -100,9 +154,10 @@ export class Interactions {
     if (it.kind === 'amp') { p.ampUntil = g.time + AMP.time; g.hud.feedText(`${p.name} grabbed ${P.name}`, P.color); }
     if (g.simulatedHere(p)) {
       if (it.kind === 'nectar') p.hp = PLAYER.maxHealth;
+      if (it.kind === 'jet' && p.ms) { p.jet = JET.fuel; p.jetLeft = JET.life; p.jetAir = 0; }
       if (it.kind === 'kit') { p.nades = GRENADE.max; p.nadeT = 0; if (!p.blink) p.blinkCd = 0; }
     }
-    sfx.pickup(p.isLocal ? null : it.pos, it.kind === 'amp');
+    sfx.pickup(p.isLocal ? null : it.pos, it.kind === 'amp' || it.kind === 'jet');
     if (p.isLocal) g.hud.pickup(P.name, P.text, P.color);
   }
   snapshot() { return this.items.map(it => Math.max(0, Math.round((it.back - this.g.time) * 10) / 10)); }
@@ -122,6 +177,7 @@ export class Interactions {
         if (t > it.ask) { it.ask = t + 0.4; g.net.send('pkq', { i: it.i, id: p.id }, g.hostId); }
       }
     }
+    for (const p of g.players.values()) this._flames(p, dt);
     for (const p of g.players.values()) if ((p.ampUntil || 0) > t && p.alive && !p.isLocal && Math.random() < dt * 14) { const q = g.posOf(p); g.effects.glow.add([q[0] + (Math.random() - 0.5) * 0.7, q[1] + Math.random() * 1.7, q[2] + (Math.random() - 0.5) * 0.7], [0, 1.2, 0], PICKUPS.amp.color, 0.5, 0.16, { grav: 0, drag: 1 }); }
   }
   dispose() { this.g.scene.remove(this.group); this.group.traverse(o => { if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose(); }); }

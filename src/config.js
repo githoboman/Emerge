@@ -81,15 +81,47 @@ export const WEAPONS = {
     mag: 7, reload: 1.55, spreadHip: 0.014, spreadAds: 0.0015, bloomPerShot: 0.024, bloomMax: 0.05,
     recoilPitch: 0.032, recoilYaw: 0.006, adsFov: 0.82, moveSpread: 0.03, airSpread: 0.06, speedMul: 0.97,
   },
+  // lightning carbine: each hit jumps on to one more enemy standing close by
+  volt: {
+    id: 'volt', name: 'Volt Carbine', kind: 'primary', auto: true, arc: { range: 5, mul: 0.45 },
+    interval: 0.15, damage: 24, headMul: 1.4, falloffStart: 16, falloffEnd: 32, minDamage: 12,
+    mag: 22, reload: 1.75, spreadHip: 0.012, spreadAds: 0.004, bloomPerShot: 0.0018, bloomMax: 0.012,
+    recoilPitch: 0.0036, recoilYaw: 0.0024, adsFov: 0.78, moveSpread: 0.012, airSpread: 0.035,
+    fx: { kind: 'bolt', color: '#6fe9ff' },
+  },
+  // belt-fed feel: a huge drum, slow feet, and it settles the longer you hold it
+  lmg: {
+    id: 'lmg', name: 'Bramble MG', kind: 'primary', auto: true,
+    interval: 0.082, damage: 21, headMul: 1.5, falloffStart: 32, falloffEnd: 60, minDamage: 14,
+    mag: 70, reload: 3.4, spreadHip: 0.03, spreadAds: 0.006, bloomPerShot: -0.004, bloomMax: 0, bloomMin: -0.016,
+    recoilPitch: 0.0046, recoilYaw: 0.0026, adsFov: 0.78, moveSpread: 0.035, airSpread: 0.07, speedMul: 0.88,
+    pattern: true, patternScale: 0.8, sprayReset: 0.4, fx: { kind: 'tracer', color: '#ff9d3c', hot: true },
+  },
+  // one bright beam that goes through everyone in line
+  rail: {
+    id: 'rail', name: 'Comet Rail', kind: 'primary', auto: false, pierce: true, heavy: true,
+    interval: 1.05, damage: 70, headMul: 1.9, falloffStart: 999, falloffEnd: 1000, minDamage: 70,
+    mag: 4, reload: 2.3, spreadHip: 0.02, spreadAds: 0.0008, bloomPerShot: 0, bloomMax: 0,
+    recoilPitch: 0.034, recoilYaw: 0.005, adsFov: 0.55, moveSpread: 0.02, airSpread: 0.05, speedMul: 0.95,
+    fx: { kind: 'beam', color: '#c18bff' },
+  },
+  firefly: {
+    id: 'firefly', name: 'Firefly', kind: 'secondary', auto: true,
+    interval: 0.075, damage: 14, headMul: 1.5, falloffStart: 10, falloffEnd: 26, minDamage: 8,
+    mag: 18, reload: 1.25, spreadHip: 0.022, spreadAds: 0.009, bloomPerShot: 0.0022, bloomMax: 0.026,
+    recoilPitch: 0.0042, recoilYaw: 0.0026, adsFov: 0.87, moveSpread: 0.008, airSpread: 0.025, speedMul: 1.03,
+    fx: { kind: 'tracer', color: '#b8ff5c' },
+  },
   knife: {
     id: 'knife', name: 'Arc Knife', kind: 'melee', melee: true, auto: false, interval: 0.5, mag: 0, reload: 0,
     spreadHip: 0, spreadAds: 0, bloomPerShot: 0, bloomMax: 0, recoilPitch: 0, recoilYaw: 0, adsFov: 1, moveSpread: 0, airSpread: 0,
   },
 };
 
-export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper'];
-export const SECONDARIES = ['pistol', 'hcannon'];
-export const GUNS = ['rifle', 'smg', 'shotgun', 'sniper', 'pistol', 'hcannon'];
+export const PRIMARIES = ['rifle', 'smg', 'shotgun', 'sniper', 'volt', 'lmg', 'rail'];
+export const SECONDARIES = ['pistol', 'hcannon', 'firefly'];
+export const GUNS = [...PRIMARIES, ...SECONDARIES];
+export const ONCHAIN_GUN = { volt: 'rifle', lmg: 'rifle', rail: 'sniper', firefly: 'pistol' };   // the deployed realm only knows the first six guns
 export const DEFAULT_LOADOUT = { primary: 'rifle', secondary: 'pistol' };
 
 export const KNIFE = {
@@ -123,7 +155,7 @@ export const PLANT = {
   startMoney: 800, maxMoney: 9000, win: 3000, lossBase: 1900, lossStep: 500, lossMax: 2900,
   kill: 250, knifeKill: 600, plantBonus: 300, defuseBonus: 300, plantTeamBonus: 600,
   armourAbsorb: 0.5,
-  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, hcannon: 700, armour: 650, nade: 300, kit: 400 },
+  prices: { rifle: 2700, smg: 1300, shotgun: 1500, sniper: 4200, volt: 2400, lmg: 3300, rail: 3900, hcannon: 700, firefly: 500, armour: 650, nade: 300, kit: 400 },
   maxNades: 2,
 };
 

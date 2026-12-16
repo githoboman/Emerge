@@ -112,11 +112,13 @@ export class Effects {
     this.glow = new PSys(scene, 700, { soft: true, additive: true });
 
     // ---- tracers: one LineSegments, faded via additive vertex colours (dim at the muzzle, hot at the tip)
-    this.maxTracers = 96;
+    this.maxTracers = 220;
     this.tPos = new Float32Array(this.maxTracers * 6);
     this.tCol = new Float32Array(this.maxTracers * 6);
     this.tLife = new Float32Array(this.maxTracers);
     this.tAmp = new Float32Array(this.maxTracers);
+    this.tMax = new Float32Array(this.maxTracers).fill(0.08);
+    this.tTint = new Float32Array(this.maxTracers * 3).fill(1);
     this.tNext = 0;
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.BufferAttribute(this.tPos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -128,13 +130,13 @@ export class Effects {
     // ---- muzzle flashes: small sprite pool
     this.flashMat = new THREE.SpriteMaterial({ map: this._flashTexture(), color: '#ffd98a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.flashes = [];
-    for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(this.flashMat); s.visible = false; scene.add(s); this.flashes.push({ obj: s, life: 0 }); }
+    for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(this.flashMat.clone()); s.visible = false; scene.add(s); this.flashes.push({ obj: s, life: 0 }); }
     this.flashNext = 0;
 
     // ---- explosion spheres + teleport / shock rings
     const boomGeo = new THREE.SphereGeometry(1, 16, 12), ringGeo = new THREE.TorusGeometry(0.6, 0.06, 6, 24);
     this.booms = []; this.rings = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: '#ffb04a', transparent: true, opacity: 0.9, depthWrite: false }));
       m.visible = false; scene.add(m); this.booms.push({ obj: m, life: 0, max: 0.4 });
       const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#7ff8ff', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
@@ -229,15 +231,51 @@ export class Effects {
     }
   }
 
-  tracer(a, b, amp = 1) {
+  tracer(a, b, amp = 1, color = '#fff2b8', life = 0.08, flat = false) {
     const i = this.tNext; this.tNext = (this.tNext + 1) % this.maxTracers;
-    this.tPos.set(a, i * 6); this.tPos.set(b, i * 6 + 3);
-    this.tLife[i] = 0.08; this.tAmp[i] = amp;
+    this.tPos.set(a, i * 6); this.tPos.set(b, i * 6 + 3); _c.set(color);
+    this.tTint[i * 3] = _c.r; this.tTint[i * 3 + 1] = _c.g; this.tTint[i * 3 + 2] = _c.b;
+    this.tLife[i] = this.tMax[i] = life; this.tAmp[i] = flat ? -amp : amp;   // a negative strength is equally bright along the whole line
+  }
+  // a jagged streak of lightning with a couple of forks
+  bolt(a, b, color = '#6fe9ff') {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(3, Math.min(11, Math.round(L / 1.6))), j = Math.min(0.32, 0.06 + L * 0.018);
+    for (let s = 0; s < 2; s++) {
+      let p = a;
+      for (let i = 1; i <= n; i++) {
+        const k = i / n, w = i === n ? 0 : j * (s ? 1.7 : 1), q = [0, 1, 2].map(x => a[x] + (b[x] - a[x]) * k + (Math.random() - 0.5) * 2 * w);
+        this.tracer(p, q, s ? 0.55 : 1.5, s ? color : '#d9fbff', 0.07 + Math.random() * 0.07, true);
+        if (!s && i < n && Math.random() < 0.3) this.tracer(q, q.map(v => v + (Math.random() - 0.5) * 1.1), 0.7, color, 0.09, true);
+        p = q;
+      }
+    }
+    this.sparks(b, 7, null, color, 4); this.glow.add(b, [0, 0, 0], color, 0.14, 0.75, { grav: 0 });
+  }
+  // rail shot: a straight bright core with light curling round it
+  beam(a, b, color = '#c18bff') {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1, u = d.map(v => v / L);
+    const s = Math.abs(u[1]) > 0.95 ? [1, 0, 0] : [u[2], 0, -u[0]], sl = Math.hypot(...s) || 1; for (let i = 0; i < 3; i++) s[i] /= sl;
+    const t = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
+    for (let k = 0; k < 5; k++) { const an = k * 1.26, r = k ? 0.018 : 0, o = [0, 1, 2].map(i => (s[i] * Math.cos(an) + t[i] * Math.sin(an)) * r); this.tracer(a.map((v, i) => v + o[i]), b.map((v, i) => v + o[i]), k ? 1 : 1.8, k ? color : '#ffffff', 0.34, true); }
+    const n = Math.min(90, Math.round(L * 3));
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n * Math.min(L, 42), an = k * 2.4, c = Math.cos(an), z = Math.sin(an), o = [0, 1, 2].map(x => s[x] * c + t[x] * z);
+      this.glow.add([0, 1, 2].map(x => a[x] + u[x] * k + o[x] * 0.12), o.map(v => v * 0.5), i % 3 ? color : '#ffffff', 0.35 + Math.random() * 0.3, 0.1, { grav: 0, drag: 1.5 });
+    }
+    this.glow.add(b, [0, 0, 0], color, 0.3, 1.5, { grav: 0, grow: 0.6 }); this.sparks(b, 16, null, color, 7);
+  }
+  // someone is out: a pop of their colour, confetti, and a ring (bigger for a headshot)
+  ko(p, color, head = false, tint = null) {
+    this.burst(p, 30, color, 5, 0.8);
+    const bits = ['#ffc629', '#ff5570', '#3ec1ff', '#7be06a', '#ffffff'];
+    for (let i = 0; i < (head ? 26 : 14); i++) { const a = Math.random() * 6.283, s = 1.5 + Math.random() * 3; this.solid.add(p, [Math.cos(a) * s, 3 + Math.random() * 4, Math.sin(a) * s], bits[i % 5], 1.1 + Math.random() * 0.8, 0.075 + Math.random() * 0.05, { grav: 5.5, drag: 1.5 }); }
+    for (let i = 0; i < 4; i++) this.smoke(p, [(Math.random() - 0.5) * 1.6, 0.8 + Math.random(), (Math.random() - 0.5) * 1.6], '#fff6e4', 0.7, 0.5, 2, 0.4);
+    this.ring(p, tint || (head ? '#ffe27a' : color), head); this.glow.add(p, [0, 0, 0], tint || color, 0.22, head ? 3 : 1.9, { grav: 0 });
   }
 
-  muzzleFlash(p, size = 0.6) {
+  muzzleFlash(p, size = 0.6, color = '#ffd98a') {
     const f = this.flashes[this.flashNext]; this.flashNext = (this.flashNext + 1) % this.flashes.length;
-    f.obj.position.set(p[0], p[1], p[2]); f.obj.scale.setScalar(size); f.obj.visible = true; f.life = 0.05;
+    f.obj.position.set(p[0], p[1], p[2]); f.obj.scale.setScalar(size); f.obj.material.color.set(color || '#ffd98a'); f.obj.material.rotation = Math.random() * 6; f.obj.visible = true; f.life = 0.05;
     if (Math.random() < 0.5) this.smoke(p, [0, 0.4, 0], '#cfcac2', 0.6, 0.25 * size, 2.5, 0.25);
   }
   // first-person muzzle smoke, spawned at the world-space muzzle
@@ -353,10 +391,9 @@ export class Effects {
     for (let i = 0; i < this.maxTracers; i++) {
       if (this.tLife[i] <= 0) continue;
       this.tLife[i] -= dt;
-      const k = Math.max(0, this.tLife[i] / 0.08) * this.tAmp[i];
+      const amp = this.tAmp[i], k = Math.max(0, this.tLife[i] / this.tMax[i]) * Math.abs(amp), dim = amp < 0 ? 1 : 0.42, T = this.tTint, j = i * 3;
       const o = i * 6;
-      this.tCol[o] = 0.45 * k; this.tCol[o + 1] = 0.38 * k; this.tCol[o + 2] = 0.22 * k;      // muzzle end: dim
-      this.tCol[o + 3] = 1 * k; this.tCol[o + 4] = 0.95 * k; this.tCol[o + 5] = 0.72 * k;    // far end: hot
+      for (let c = 0; c < 3; c++) { this.tCol[o + c] = T[j + c] * k * dim; this.tCol[o + 3 + c] = T[j + c] * k; }   // a tracer is dim at the muzzle, hot at the tip
       if (this.tLife[i] <= 0) for (let j = 0; j < 6; j++) this.tCol[o + j] = 0;
       anyT = true;
     }

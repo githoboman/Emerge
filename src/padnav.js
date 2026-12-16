@@ -14,11 +14,13 @@ function focus(e) {
 }
 
 function rootFor(game, pauseOpen) {
+  const st = $('story'); if (!game && st && !st.hidden) return st;
+  const pk = $('picker'); if (!game && pk && !pk.hidden) return pk;
   const base = pauseOpen ? $('pause') : game ? $('panel') : $('menu');
   const pop = base && [...base.querySelectorAll('.gpop')].find(p => !p.hidden && shown(p));
   return pop || base;
 }
-const firstOf = (root) => ['#resume', '.play-pane.on .go', '.gp-item.gp-on', '.gp-item', '.lo-tile.on', 'button:not(.tab)', 'input'].map(s => [...root.querySelectorAll(s)].find(shown)).find(Boolean);
+const firstOf = (root) => ['.modecard.on', '#resume', '.play-pane.on .go', '.gp-item.gp-on', '.gp-item', '.lo-tile.on', 'button:not(.tab)', 'input'].map(s => [...root.querySelectorAll(s)].find(shown)).find(Boolean);
 
 function move(root, dir) {
   const list = [...root.querySelectorAll(SEL)].filter(e => e !== cur && shown(e));
@@ -43,6 +45,8 @@ function nudge(e, d) {
   e.dispatchEvent(new Event('input', { bubbles: true }));
 }
 function back(root, game, pauseOpen, resume) {
+  if (root.id === 'story') { $('story-skip').click(); return; }
+  if (root.id === 'picker') { $('picker-x').click(); return; }
   if (root.classList.contains('gpop')) { const x = root.querySelector('[data-close]'); if (x) x.click(); return; }
   if (pauseOpen) { resume(); return; }
   if (game) { game.setPanel(null); return; }
@@ -58,11 +62,11 @@ export function navigate({ edges, down, lx, ly, sy, dt, game, pauseOpen, resume 
   } else if (!cur.classList.contains('padfocus')) cur.classList.add('padfocus');
   if (!cur) return;
   if (edges[1]) { back(root, game, pauseOpen, resume); return; }
-  if ((edges[4] || edges[5]) && !game && !root.classList.contains('gpop')) {
+  if ((edges[4] || edges[5]) && !game && root.id === 'menu') {
     const tabs = [...document.querySelectorAll('.tab')].filter(shown), i = tabs.findIndex(t => t.classList.contains('on'));
     tabs[(i + (edges[5] ? 1 : tabs.length - 1)) % tabs.length].click(); focus(firstOf(document.querySelector('.tab-body.on') || root)); return;
   }
-  if (edges[9] && !game) { const go = [...document.querySelectorAll('.play-pane.on .go')].find(shown); if (go) { go.click(); return; } }
+  if (edges[9] && !game && root.id === 'menu') { const go = [...document.querySelectorAll('.play-pane.on .go')].find(shown); if (go) { go.click(); return; } }
   if (edges[0]) {
     if (cur.tagName === 'SELECT') nudge(cur, 1);
     else if (cur.matches('input:not([type=range]):not([type=checkbox])')) { if (document.activeElement === cur) cur.blur(); else cur.focus(); }

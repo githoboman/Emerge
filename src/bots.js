@@ -18,7 +18,7 @@ const DIFF = {
 };
 DIFF.normal = DIFF.medium;
 // the distance each gun likes to fight at
-const RANGE = { rifle: 15, smg: 8, shotgun: 4.5, sniper: 30, pistol: 10, hcannon: 14, knife: 1.5 };
+const RANGE = { rifle: 15, smg: 8, shotgun: 4.5, sniper: 30, volt: 11, lmg: 18, rail: 24, pistol: 10, hcannon: 14, firefly: 7, knife: 1.5 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
@@ -330,7 +330,7 @@ export class Bot {
       }
       // weapon logic
       const lo = g.loadoutOf(p), prim = lo.primary, sec = lo.secondary;
-      const want = prim && !(prim === 'sniper' && dist < 9) && !(prim === 'shotgun' && dist > 26) ? prim : sec;
+      const want = prim && !((prim === 'sniper' || prim === 'rail') && dist < 9) && !(prim === 'shotgun' && dist > 26) ? prim : sec;
       if (p.weapon !== want && g.time >= p.reloadUntil && !(p.weapon === sec && want === prim && p.mag[prim] === 0)) g.switchWeapon(p, want);
       if (prim && p.weapon === prim && p.mag[prim] === 0 && dist < 12 && g.time < p.reloadUntil) g.switchWeapon(p, sec);
       if (p.weapon === sec && p.mag[sec] === 0 && prim) g.switchWeapon(p, prim);
@@ -392,6 +392,13 @@ export class Bot {
 
     // convert move intent (in moveYaw frame) to the movement yaw
     inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right;
+    // a bot with a jetpack hops over cover in short bursts when there is open sky above a fight
+    if (p.jet > 0 && !frozen) {
+      this.jetT = (this.jetT || 0) - dt;
+      if (this.jetT <= 0) { this.jetOn = !this.jetOn && !!T && !g.world.raycast(ms.pos[0], ms.pos[1] + 1.8, ms.pos[2], 0, 1, 0, 8); this.jetT = this.jetOn ? 0.9 + Math.random() * 0.7 : 0.8 + Math.random() * 1.4; if (this.jetOn) inp.jump = true; }
+      if (this.jetOn && !ms.onGround) inp.jump = true; else if (this.jetOn) inp.jump = Math.random() < 0.5;
+    }
+    g.inter.jet(p, inp, dt);
     stepMovement(ms, inp, dt, g.world);
   }
 }

@@ -76,6 +76,10 @@ export const sfx = {
       tone(d, t, 0.22, 140, 35, 0.95, 'triangle');
       return;
     }
+    if (weapon === 'volt') { noiseBurst(d, t, 0.13, 5200, 1.4, 0.5, 'highpass'); tone(d, t, 0.13, 1900, 240, 0.34, 'sawtooth'); tone(d, t + 0.02, 0.09, 3100, 900, 0.14, 'square'); return; }
+    if (weapon === 'rail') { noiseBurst(d, t, 0.4, 1300, 0.6, 0.9); tone(d, t, 0.5, 1500, 60, 0.55, 'sawtooth'); tone(d, t, 0.6, 90, 30, 0.9, 'sine'); tone(d, t + 0.05, 0.5, 2600, 500, 0.12, 'sine'); return; }
+    if (weapon === 'lmg') { noiseBurst(d, t, 0.18, 1050, 0.7, 0.95); noiseBurst(d, t, 0.06, 3400, 1, 0.35); tone(d, t, 0.14, 130, 38, 0.85, 'triangle'); return; }
+    if (weapon === 'firefly') { noiseBurst(d, t, 0.07, 3200, 0.9, 0.5); tone(d, t, 0.07, 620, 150, 0.35, 'triangle'); return; }
     if (weapon === 'smg') {
       noiseBurst(d, t, 0.1, 1900, 0.8, 0.7);
       noiseBurst(d, t, 0.06, 5000, 1.0, 0.3);
@@ -93,7 +97,7 @@ export const sfx = {
   reload(pos, weapon = 'rifle') {
     const d = spatial(pos, 20); if (!d) return; const t = ctx.currentTime;
     if (weapon === 'shotgun') { noiseBurst(d, t, 0.05, 2200, 3, 0.3); return; }
-    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, pistol: 1.15, hcannon: 1.55 }[weapon] || 1.5;
+    const dur = { rifle: 1.85, smg: 1.6, sniper: 2.2, pistol: 1.15, hcannon: 1.55, volt: 1.75, lmg: 3.4, rail: 2.3, firefly: 1.25 }[weapon] || 1.5;
     noiseBurst(d, t + dur * 0.18, 0.05, 3000, 3, 0.4);            // mag out
     noiseBurst(d, t + dur * 0.62, 0.06, 2500, 3, 0.5);            // mag in
     tone(d, t + dur * 0.64, 0.03, 700, 500, 0.12, 'square');
@@ -143,6 +147,7 @@ export const sfx = {
     noiseBurst(d, t, 1.6, 300, 0.5, 1.6, 'lowpass'); noiseBurst(d, t, 0.5, 1200, 0.6, 0.8); tone(d, t, 1.2, 70, 20, 1.2, 'triangle');
   },
   zip(pos) { const d = spatial(pos, 35); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.9, 2600, 2.5, 0.3); tone(d, t, 0.8, 260, 720, 0.14, 'sawtooth'); },
+  jet(pos) { const d = spatial(pos, 45); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.2, 420 + Math.random() * 120, 0.7, 0.34, 'lowpass'); noiseBurst(d, t, 0.16, 1900, 0.8, 0.1); },
   pickup(pos, big) { const d = spatial(pos, 30); if (!d) return; const t = ctx.currentTime; (big ? [523, 784, 1046, 1568] : [784, 1175]).forEach((f, i) => tone(d, t + i * 0.06, 0.18, f, f, 0.2, 'triangle')); },
   zone(good) { const d = spatial(null); if (!d) return; const t = ctx.currentTime; (good ? [392, 523, 659, 784] : [440, 349, 277]).forEach((f, i) => tone(d, t + i * 0.08, 0.26, f, f, 0.17, 'triangle')); },
   ui() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.05, 620, 880, 0.08, 'triangle'); },

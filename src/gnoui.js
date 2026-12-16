@@ -10,7 +10,7 @@ import {
   recordMatchOnChain, createWagerRoomOnChain, joinWagerRoomOnChain,
   reportWagerWinnerOnChain, cancelWagerRoomOnChain,
 } from './gno.js';
-import { COLORS } from './config.js';
+import { COLORS, ONCHAIN_GUN } from './config.js';
 import { MAP_LIST } from './maps/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -70,8 +70,8 @@ export function initGnoUi(hooks) {
     }
     if (hooks.getLoadout) {
       const lo = hooks.getLoadout();
-      if ($('gp-primary') && lo.primary) $('gp-primary').value = lo.primary;
-      if ($('gp-secondary') && lo.secondary) $('gp-secondary').value = lo.secondary;
+      if ($('gp-primary') && lo.primary) $('gp-primary').value = ONCHAIN_GUN[lo.primary] || lo.primary;
+      if ($('gp-secondary') && lo.secondary) $('gp-secondary').value = ONCHAIN_GUN[lo.secondary] || lo.secondary;
     }
   }
 

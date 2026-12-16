@@ -144,6 +144,7 @@ export function build(world, scene, opts = {}) {
     ],
     zips: [{ a: [-11, 3.2, 31], b: [0.4, 3.6, 3.2] }, { a: [11, 3.2, -31], b: [-0.4, 3.6, -3.2] }],
     puffs: mirrorList([[-37, 0, -8.5], [-28.5, 0, 14.5], [-22, 0, 27], [-16.5, 0, -16], [-47, 0, 31], [-8, 0.4, 0], [-50, 0, -27]]).map(pos => ({ pos, look: 'cracker' })),
+    jets: [[-30, 0, -14], [30, 0, 14], [-8, 0, 22], [8, 0, -22]],
     pickups: [{ kind: 'amp', pos: [0, 0.4, 0] }, ...both([{ kind: 'nectar', pos: [-36.5, 0, 32] }, { kind: 'nectar', pos: [-25, 0, 0] }, { kind: 'nectar', pos: [-36, 0.85, -22] }, { kind: 'kit', pos: [-12, 3.2, 33.5] }, { kind: 'kit', pos: [-4.5, 2.5, -34] }])],
     toys: { kinds: ['marble', 'peg', 'cap'], spots: mirrorList([[-43, 1, -14], [-28, 1, 18], [-16, 1, 8], [-30, 2, -24], [-46, 1, 18], [-20, 1, -16.5], [-25, 1, 28], [-54, 1, -19], [-8, 1.5, -2], [-38, 1, 14]]) },
     env: { ambient: 'motes', dust: '#c9a27a', cloud: '#2a3158', cloudAlpha: 0, top: '#0d1230', mid: '#2a2f5e', bot: '#4a3350', fog: '#39325a', fogNear: 55, fogFar: 250, hemiSky: '#8f9fe8', hemiGround: '#7a4f36', hemiI: 1.7, sun: '#ffd08a', sunI: 3.1, sunDisc: 0 },

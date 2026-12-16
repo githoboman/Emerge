@@ -31,6 +31,7 @@ console.log('host sees client', JSON.stringify(hostView));
 // make the client an attacker carrying the charge (host side), then plant at site A from the client
 const ready = await H.evaluate((n) => { const g = window.__hoptown.game, P = g.plant; const c = [...g.players.values()].find(p => p.name === n); if (c.team !== P.atk) { g.setTeam(c, P.atk); g._sendRoster(); } P.ch = { s: 'carried', c: c.id, p: null, site: null }; P._send(); return c.team; }, cname);
 console.log('ready', ready);
+await H.evaluate(() => { for (const b of window.__hoptown.game.bots) { b.think = () => {}; b.step = () => {}; b.update = () => {}; } });   // this checks planting, not surviving
 for (let i = 0; i < 40; i++) { const s = await st(C); if (s.ph === 'live' && s.alive) break; await new Promise(r => setTimeout(r, 500)); }
 const r = await C.evaluate(async () => {
   const g = window.__hoptown.game, L = g.local, P = g.plant;

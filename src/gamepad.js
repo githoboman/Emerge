@@ -1,6 +1,8 @@
 // Physical controller support via the Gamepad API: detection, odd layouts, in-game input, rumble.
 // Menus are driven from padnav.js with the same normalised state.
 import { navigate, resetNav } from './padnav.js';
+import { PAD_CODE, PAD_DEFAULT } from './padbinds.js';
+export { padLabels } from './padbinds.js';
 
 const DEADZONE = 0.2;
 const MOVE_THRESH = 0.35;
@@ -29,13 +31,6 @@ export function describePad(id = '') {
   const clean = id.replace(/\((standard gamepad|std)?[^)]*\)/ig, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').replace(/\s+/g, ' ').trim();
   const name = /vendor: (0810|0079)|^0*(810|79)-/.test(s) ? 'USB gamepad' : /xbox|045e|xinput/.test(s) ? 'Xbox controller' : kind === 'ps' ? (/dualsense|0ce6/.test(s) ? 'DualSense controller' : 'PlayStation controller') : kind === 'nintendo' ? 'Nintendo controller' : (clean.slice(0, 32) || 'Controller');
   return { id, kind, name };
-}
-
-const FACE = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT'], ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR'] };
-// what the HUD prints instead of keyboard keys while a pad is in use
-export function padLabels(kind = 'xbox') {
-  const f = FACE[kind] || FACE.xbox;
-  return { jump: f[0], crouch: f[1], reload: f[2], primary: f[3], sidearm: f[3], knife: f[3], grenade: f[4], blink: f[5], aim: f[6], fire: f[7], quickknife: 'R3', use: 'D-PAD →', buy: 'D-PAD ←', map: 'D-PAD ↑', view: 'D-PAD ↓', scores: kind === 'ps' ? 'SHARE' : kind === 'nintendo' ? '−' : 'VIEW', left: 'L-STICK', right: 'L-STICK', forward: 'L-STICK', back: 'L-STICK', drop: f[3], help: 'START', back2: f[0] };
 }
 
 const val = (b) => (!b ? 0 : typeof b === 'number' ? b : Math.max(b.value || 0, b.pressed ? 1 : 0));
@@ -149,7 +144,7 @@ export function pollGamepad(game, settings, dt, hooks) {
     prevBtns.length = 0; hooks.onConnect(current, null, !fresh);
   }
 
-  const { axes: [lx, ly, sx, sy], b: btns } = normalise(pad);
+  const { axes, b: btns } = normalise(pad), flip = settings.padSwap && game && !hooks.isPauseOpen() && !game.panelOpen, [lx, ly, sx, sy] = flip ? [axes[2], axes[3], axes[0], axes[1]] : axes;
   const down = (i) => (btns[i] || 0) > 0.4;
   const edges = [];
   let any = false;
@@ -196,8 +191,9 @@ export function pollGamepad(game, settings, dt, hooks) {
     inp.dy += sy * Math.abs(sy) * LOOK_SPEED * dt * padSens;
   }
 
-  // Triggers: RT (7) = fire, LT (6) = ADS
-  if (down(7)) {
+  // every button does what the player set on the Gamepad page (src/padbinds.js)
+  const map = settings.padMap || PAD_DEFAULT, does = (act) => Object.keys(map).some(i => map[i] === act && down(i)), hit = (act) => Object.keys(map).some(i => map[i] === act && edges[i]);
+  if (does('fire')) {
     if (!padMouseL) inp.clickL = true;
     inp.direct = true;
     inp.mouseL = true;
@@ -206,16 +202,14 @@ export function pollGamepad(game, settings, dt, hooks) {
     inp.mouseL = false;
     padMouseL = false;
   }
-  if (down(6)) {
+  if (does('aim')) {
     inp.mouseR = true;
     padMouseR = true;
   } else if (padMouseR) {
     inp.mouseR = false;
     padMouseR = false;
   }
-
-  // Y (3): cycle weapon
-  if (edges[3]) {
+  if (hit('swap')) {
     inp.wheelDir = 1;
     pressed.add('wheel');
   }
@@ -227,24 +221,10 @@ export function pollGamepad(game, settings, dt, hooks) {
   if (lx < -MOVE_THRESH) want.add('KeyA');
   if (lx > MOVE_THRESH) want.add('KeyD');
 
-  const mapBtn = [
-    [0, 'Space'],      // A: jump / double jump
-    [1, 'ShiftLeft'],  // B: crouch / slide
-    [2, 'KeyR'],       // X: reload
-    [4, 'KeyG'],       // LB: grenade
-    [5, 'KeyQ'],       // RB: blink
-    [10, 'ShiftLeft'], // L3: crouch / slide
-    [11, 'KeyV'],      // R3: quick knife
-    [12, 'KeyM'],      // D-pad up: big map
-    [14, 'KeyB'],      // D-pad left: loadout / buy menu
-    [13, 'KeyT'],      // D-pad down: first / third person
-    [15, 'KeyF'],      // D-pad right: use / zipline / plant / defuse
-    [8, 'Tab'],        // View/Back: scoreboard
-  ];
-
-  for (const [idx, code] of mapBtn) {
-    if (down(idx)) want.add(code);
-    if (edges[idx]) pressed.add(code);
+  for (const i in map) {
+    const code = PAD_CODE[map[i]]; if (!code) continue;
+    if (down(i)) want.add(code);
+    if (edges[i]) pressed.add(code);
   }
   if (game.local.afk && edges[0]) pressed.add('Enter');
 

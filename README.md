@@ -3,18 +3,20 @@
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
 - **Live Gno.land Realm (`onyx-1` v2):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
-- **Download Android App:** **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.2.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
-- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), Hornet SMG, Breacher-8 pump shotgun, LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm, Hammer .50 heavy pistol and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
+- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), Hornet SMG, Breacher-8 pump shotgun, LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm, Hammer .50 heavy pistol and the Arc Knife (one hit kills). Newer arrivals: the Volt Carbine (its bolt jumps to a second enemy), the Bramble MG (70 rounds, settles the longer you fire), the Comet Rail (one slow shot through everyone in line) and the Firefly sidearm. Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
+- **Jetpack:** a pickup on the four outdoor maps. Hold jump in the air to fly for about 4.5 seconds of fuel; it stops climbing about 9 m above the ground, and the pack is gone after 20 seconds either way
+- **Opening story:** a 20-second scene drawn live with the game's own characters. It plays once and can be skipped; **Settings → Watch the story** plays it again
 - **Characters:** ten to choose from (a fox, a bee, a garden gnome, an axolotl, a mushroom and more), each with its own body, hands and secondary motion. The choice is cosmetic: everyone has the same hitbox and speed.
 - **World interactions** (on the two toy-scale maps): ziplines, bouncers, puffballs that explode and set each other off, pickups (health, utility, and a damage-boosting Sugar Rush), and loose props you can kick and shoot around (Rapier physics, visual only)
 - **Maps** (original layouts, built from classic arena-design principles):
@@ -77,7 +79,7 @@ Emerge has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobil
 | Key | Action |
 |---|---|
 | WASD | Move |
-| Space | Jump. Press again in the air to double jump. Hold it to bunny hop |
+| Space | Jump. Press again in the air to double jump. Hold it to bunny hop, or to fly with a jetpack |
 | Shift / C | Crouch. Slides if you're running |
 | LMB / RMB | Fire / aim down sights |
 | 1, 2, 3, wheel | Primary / sidearm / knife |
@@ -109,9 +111,13 @@ The Android app and mobile browsers use a dedicated **landscape multi-touch HUD*
 | **PAUSE / SCORES / MAP / BUY / VIEW** | Top center bar | Open pause menu, hold for scoreboard, toggle full map, open loadout/buy menu, or switch first / third person |
 | **Android Back Button** | System gesture / button | Toggle pause in-game, close buy menu, or minimize app from main menu |
 
+**Make the buttons your size:** open **Controls → Touch → Open the editor** (also in Settings and the pause menu). Drag any button to move it, pinch or use the slider to size it, and set the size of all buttons, the move stick and how see-through they are. The layout is saved on the device.
+
 ### Gamepad Controllers (Desktop & Mobile)
 
 Plug in or pair a controller and the game says so, in the browser and in the Android app. Browsers only reveal a pad after its first button press; the Android app notices it straight away. Xbox, PlayStation, Nintendo and common USB pads are recognised, including ones the browser cannot map by itself. While you use it, the on-screen hints show that controller's buttons; touch the mouse or the screen to switch back. If it disconnects, the game pauses. Test the buttons and set the look speed under **Settings**.
+
+Every button except Start can be changed under **Controls → Gamepad**, which also has ready-made layouts, a stick swap and a live button test. These are the defaults:
 
 | Input | In a match |
 |---|---|
@@ -143,11 +149,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (3.4 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** (3.4 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 

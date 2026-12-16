@@ -1,6 +1,6 @@
 // On-screen multi-touch controls for mobile / tablet play.
 
-const JOY_RADIUS = 60;
+const JOY_SIZE = 60;
 const JOY_THRESH = 0.3;
 const LOOK_SCALE = 1.6;
 
@@ -79,7 +79,7 @@ export function createTouchController(hooks) {
   }
 
   overlay.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch') return;
+    if (e.pointerType !== 'touch' || document.body.classList.contains('touchedit')) return;
     const g = hooks.getGame();
     if (!g || !hooks.isTouchMode() || hooks.isPauseOpen()) return;
     g.input.direct = true;
@@ -154,7 +154,7 @@ export function createTouchController(hooks) {
     if (st.kind === 'joy') {
       let dx = e.clientX - joyX;
       let dy = e.clientY - joyY;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.hypot(dx, dy), JOY_RADIUS = JOY_SIZE * hooks.joySize();
       if (dist > JOY_RADIUS) {
         dx = dx / dist * JOY_RADIUS;
         dy = dy / dist * JOY_RADIUS;

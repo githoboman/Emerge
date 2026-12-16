@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { mergeByMaterial } from './merge.js';
 import { fusePart } from './sculpt.js';
 import { SURF } from './surface.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { WEAPONS } from './config.js';
 
 // ------------------------------------------------------------------ helpers
@@ -12,8 +13,11 @@ function M(key, color, o = {}) {
   if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.2, ...o });
   return mats[key];
 }
+// Up close every part has a softened edge that catches the light; guns in other people's hands keep plain boxes.
+let fine = true;
 function box(parent, w, h, d, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const s = Math.min(w, h, d), geo = fine && s > 0.009 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(0.007, s * 0.24)) : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m;
 }
 function cylZ(parent, r, len, mat, x, y, z, seg = 12) {
@@ -25,10 +29,18 @@ export function setHands(glove, sleeve) { palette('#ffffff'); mats.glove.color.s
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 
+// fine grain so metal looks brushed and plastic looks moulded instead of flat
+let grain = null;
+function grainTex() {
+  if (grain) return grain;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) { const v = 110 + Math.random() * 110 | 0; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 26, 1); }
+  grain = new THREE.CanvasTexture(c); grain.wrapS = grain.wrapT = THREE.RepeatWrapping; return grain;
+}
 function palette(accent) {
   return {
-    poly: M('poly', '#1b1e24', { roughness: 0.7, metalness: 0.05 }),
-    metal: M('metal', '#3c434e', { roughness: 0.32, metalness: 0.75 }),
+    poly: M('poly', '#23272f', { roughness: 0.78, metalness: 0.05, roughnessMap: grainTex(), bumpMap: grainTex(), bumpScale: 0.25 }),
+    metal: M('metal', '#4a525f', { roughness: 0.42, metalness: 0.85, roughnessMap: grainTex() }),
     dark: M('dark', '#0c0d10', { roughness: 0.9 }),
     grey: M('grey', '#7d8696', { roughness: 0.45, metalness: 0.5 }),
     accent: M('acc' + accent, accent, { emissive: accent, emissiveIntensity: 0.3, roughness: 0.4 }),
@@ -40,7 +52,13 @@ function palette(accent) {
     blade: M('blade', '#dfe6ee', { roughness: 0.22, metalness: 0.85 }),
     brass: M('brass', '#d9a441', { roughness: 0.3, metalness: 0.9 }),
     shell: M('shellRed', '#c8372d', { roughness: 0.5, metalness: 0.1 }),
-    wood: M('gunWood', '#7a4a2a', { roughness: 0.6, metalness: 0.05 }),
+    wood: M('gunWood', '#8a5230', { roughness: 0.62, metalness: 0.05, roughnessMap: grainTex(), bumpMap: grainTex(), bumpScale: 0.5 }),
+    cream: M('gunCream', '#efe3c8', { roughness: 0.5, metalness: 0.05 }),
+    volt: M('gunVolt', '#25bdf0', { emissive: '#0fa8f5', emissiveIntensity: 1.1, roughness: 0.3 }),
+    ray: M('gunRay', '#9440ff', { emissive: '#7a22ff', emissiveIntensity: 1.2, roughness: 0.3 }),
+    lime: M('gunLime', '#9be62e', { emissive: '#6fc810', emissiveIntensity: 0.9, roughness: 0.3 }),
+    ember: M('gunEmber', '#ff8a3c', { emissive: '#ff5a1a', emissiveIntensity: 0.9, roughness: 0.4 }),
+    moss: M('gunMoss', '#54683f', { roughness: 0.75, metalness: 0.1, roughnessMap: grainTex() }),
   };
 }
 
@@ -315,6 +333,117 @@ function buildHcannon(P) {
     hip: new THREE.Vector3(0.13, -0.12, -0.31), ads: new THREE.Vector3(0, -0.0512, -0.34), scale: 0.64 };
 }
 
+// ------------------------------------------------------------------ shared bits that dress every gun
+const screw = (g, P, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.003, 6), P.grey); m.rotation.z = Math.PI / 2; m.position.set(x, y, z); g.add(m); };
+function screws(g, P, x, list) { for (const [y, z] of list) for (const s of [-1, 1]) screw(g, P, s * x, y, z); }
+// slanted paint stripes on both sides
+function stripes(g, mat, x, y, z, n = 3, h = 0.03, gap = 0.02) { for (let i = 0; i < n; i++) for (const s of [-1, 1]) box(g, 0.003, h, 0.008, mat, s * x, y, z - i * gap, 0.5); }
+function hands(g, P, r, l, lOpt = {}) {
+  const right = new THREE.Group(); g.add(right);
+  box(right, 0.062, 0.075, 0.075, P.glove, 0.002, r[1] - 0.005, r[2], -0.3); box(right, 0.064, 0.02, 0.056, P.glove, 0.004, r[1] + 0.03, r[2] - 0.04, 0.2);
+  arm(right, P, [0.01, r[1] - 0.03, r[2] + 0.035], [0.07, -0.22, r[2] + 0.36]);
+  const left = new THREE.Group(); g.add(left);
+  box(left, 0.064, 0.062, 0.076, P.glove, l[0], l[1], l[2], lOpt.rx || 0, 0, lOpt.rz || 0);
+  arm(left, P, [l[0] - 0.01, l[1] - 0.03, l[2] + 0.02], [-0.16, -0.22, l[2] + 0.26]);
+  return left;
+}
+function reflex(g, P, y, z, glow) {
+  box(g, 0.04, 0.014, 0.06, P.poly, 0, y - 0.026, z);
+  for (const s of [-1, 1]) box(g, 0.007, 0.042, 0.016, P.metal, s * 0.024, y, z); box(g, 0.054, 0.007, 0.016, P.metal, 0, y + 0.022, z);
+  box(g, 0.042, 0.036, 0.0015, P.lens, 0, y, z);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 6, 6), glow || P.dot); dot.position.set(0, y, z - 0.001); g.add(dot);
+}
+const spot = (g, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); g.add(o); return o; };
+
+// ------------------------------------------------------------------ Volt Carbine: a tuning fork with a battery behind it
+function buildVolt(P) {
+  const g = new THREE.Group();
+  box(g, 0.076, 0.082, 0.3, P.cream, 0, 0.03, -0.04); box(g, 0.08, 0.03, 0.24, P.poly, 0, -0.018, -0.04); box(g, 0.082, 0.014, 0.28, P.accent, 0, 0.058, -0.05);
+  box(g, 0.07, 0.06, 0.13, P.poly, 0, 0.026, -0.25); stripes(g, P.dark, 0.0365, 0.03, -0.2, 4, 0.04, 0.024);
+  for (const s of [-1, 1]) { cylZ(g, 0.011, 0.34, P.metal, s * 0.031, 0.03, -0.47, 10); box(g, 0.02, 0.03, 0.05, P.poly, s * 0.031, 0.03, -0.32); const tip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 8), P.volt); tip.position.set(s * 0.031, 0.03, -0.645); g.add(tip); }
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 6, 16), i % 2 ? P.volt : P.brass); t.position.set(0, 0.03, -0.34 - i * 0.035); g.add(t); }
+  cylZ(g, 0.009, 0.16, P.volt, 0, 0.03, -0.38, 8);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(g, 0.004, 0.012, 0.04, P.volt, s * 0.0395, 0.032, 0.05 - i * 0.055);   // charge lights
+  reflex(g, P, 0.118, -0.05, P.volt);
+  const mag = new THREE.Group(); g.add(mag);
+  box(mag, 0.05, 0.1, 0.075, P.poly, 0, -0.085, -0.1, 0.08); for (let i = 0; i < 3; i++) box(mag, 0.053, 0.012, 0.05, P.volt, 0, -0.06 - i * 0.026, -0.1 + i * 0.002, 0.08); box(mag, 0.054, 0.014, 0.08, P.accent, 0, -0.14, -0.096, 0.08);
+  box(g, 0.044, 0.11, 0.05, P.poly, 0, -0.085, 0.055, -0.3); box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.058, -0.01); box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.046, 0, -0.2);
+  box(g, 0.05, 0.028, 0.18, P.poly, 0, 0.04, 0.19); box(g, 0.05, 0.028, 0.15, P.poly, 0, -0.03, 0.2, 0.25); box(g, 0.056, 0.1, 0.024, P.accent, 0, 0.004, 0.285);
+  screws(g, P, 0.039, [[0.05, 0.08], [0.006, 0.08], [0.006, -0.17]]);
+  const charge = box(g, 0.036, 0.012, 0.022, P.grey, 0, 0.076, 0.09); charge.userData.keep = true;
+  return { g, muzzle: spot(g, 0, 0.03, -0.66), eject: spot(g, 0.042, 0.04, -0.04), noShell: true, mag, charge, left: hands(g, P, [0, -0.09, 0.06], [-0.006, -0.035, -0.26]), slide: null,
+    hip: new THREE.Vector3(0.14, -0.13, -0.32), ads: new THREE.Vector3(0, -0.0756, -0.22), scale: 0.64 };
+}
+
+// ------------------------------------------------------------------ Bramble MG: drum, carry handle, finned barrel
+function buildLmg(P) {
+  const g = new THREE.Group();
+  box(g, 0.084, 0.092, 0.4, P.moss, 0, 0.028, -0.02); box(g, 0.088, 0.018, 0.34, P.accent, 0, -0.014, -0.02); box(g, 0.08, 0.022, 0.2, P.metal, 0, 0.082, 0.02);
+  box(g, 0.088, 0.08, 0.2, P.poly, 0, 0.026, -0.31); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(g, 0.004, 0.03, 0.026, P.dark, s * 0.0445, 0.03, -0.245 - i * 0.042);
+  cylZ(g, 0.018, 0.4, P.metal, 0, 0.036, -0.58, 14); for (let i = 0; i < 9; i++) cylZ(g, 0.027, 0.008, i > 5 ? P.ember : P.metal, 0, 0.036, -0.44 - i * 0.028, 14);
+  cylZ(g, 0.028, 0.08, P.dark, 0, 0.036, -0.78, 8); for (const s of [-1, 1]) box(g, 0.008, 0.014, 0.05, P.grey, s * 0.027, 0.036, -0.78);
+  for (const z of [-0.2, -0.06]) box(g, 0.014, 0.055, 0.016, P.metal, -0.03, 0.12, z); box(g, 0.026, 0.02, 0.18, P.poly, -0.03, 0.152, -0.13);   // carry handle, off to the side of the sights
+  reflex(g, P, 0.128, 0.04, P.ember);
+  const mag = new THREE.Group(); g.add(mag);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.07, 24), P.poly); drum.rotation.z = Math.PI / 2; drum.position.set(0, -0.1, -0.13); mag.add(drum);
+  for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.008, 24), P.moss); c.rotation.z = Math.PI / 2; c.position.set(s * 0.038, -0.1, -0.13); mag.add(c); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 12), P.accent); h.rotation.z = Math.PI / 2; h.position.set(s * 0.041, -0.1, -0.13); mag.add(h); }
+  for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 8), P.brass); r.rotation.z = Math.PI / 2; r.position.set(0.012, -0.012 + i * 0.011, -0.12 - i * 0.012); mag.add(r); }   // belt going in
+  box(g, 0.05, 0.12, 0.054, P.poly, 0, -0.09, 0.1, -0.3); box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.052, 0.035); box(g, 0.006, 0.024, 0.008, P.metal, 0, -0.04, 0.045, -0.2);
+  box(g, 0.058, 0.092, 0.2, P.moss, 0, 0.004, 0.27); box(g, 0.062, 0.1, 0.026, P.poly, 0, 0, 0.375); box(g, 0.06, 0.016, 0.12, P.accent, 0, 0.056, 0.27);
+  for (const s of [-1, 1]) { box(g, 0.011, 0.011, 0.24, P.metal, s * 0.026, -0.012, -0.5); box(g, 0.018, 0.014, 0.03, P.dark, s * 0.026, -0.012, -0.62); }
+  screws(g, P, 0.043, [[0.05, 0.12], [0.05, -0.18], [0.006, 0.12]]);
+  const charge = box(g, 0.026, 0.016, 0.028, P.grey, 0.05, 0.05, 0.06); charge.userData.keep = true;
+  return { g, muzzle: spot(g, 0, 0.036, -0.83), eject: spot(g, 0.048, 0.04, -0.05), mag, charge, left: hands(g, P, [0, -0.095, 0.1], [-0.01, -0.045, -0.36]), slide: null,
+    hip: new THREE.Vector3(0.155, -0.145, -0.34), ads: new THREE.Vector3(0, -0.082, -0.24), scale: 0.64 };
+}
+
+// ------------------------------------------------------------------ Comet Rail: two long rails with rings of light between them
+function buildRail(P) {
+  const g = new THREE.Group();
+  box(g, 0.074, 0.088, 0.36, P.poly, 0, 0.026, 0); box(g, 0.078, 0.022, 0.3, P.cream, 0, 0.052, 0); box(g, 0.08, 0.012, 0.26, P.accent, 0, 0.0, 0);
+  for (const y of [0.064, -0.004]) { box(g, 0.034, 0.02, 0.74, P.metal, 0, y, -0.54); box(g, 0.02, 0.008, 0.7, P.grey, 0, y + (y > 0.03 ? 0.013 : -0.013), -0.54); }
+  for (let i = 0; i < 6; i++) { const z = -0.24 - i * 0.11; const t = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0075, 8, 20), i % 2 ? P.metal : P.ray); t.scale.y = 1.25; t.position.set(0, 0.03, z); g.add(t); }
+  cylZ(g, 0.0075, 0.7, P.ray, 0, 0.03, -0.53, 8); box(g, 0.05, 0.1, 0.05, P.poly, 0, 0.03, -0.88); box(g, 0.053, 0.014, 0.054, P.accent, 0, 0.03, -0.88);
+  box(g, 0.066, 0.05, 0.2, P.cream, 0, -0.034, -0.34);
+  reflex(g, P, 0.122, -0.02, P.ray); for (const s of [-1, 1]) box(g, 0.005, 0.03, 0.02, P.ray, s * 0.029, 0.122, -0.02);
+  const mag = new THREE.Group(); g.add(mag);
+  const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.11, 14), P.poly); cell.position.set(0, -0.07, -0.11); mag.add(cell); const core = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), P.ray); core.position.set(0, -0.07, -0.11); mag.add(core); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.016, 14), P.accent); cap.position.set(0, -0.13, -0.11); mag.add(cap);
+  box(g, 0.046, 0.11, 0.052, P.poly, 0, -0.08, 0.09, -0.3); box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.044, 0.03); box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.032, 0.04, -0.2);
+  box(g, 0.054, 0.034, 0.22, P.poly, 0, 0.04, 0.28); box(g, 0.054, 0.03, 0.18, P.cream, 0, -0.03, 0.29, 0.2); box(g, 0.058, 0.12, 0.026, P.accent, 0, 0, 0.395);
+  screws(g, P, 0.038, [[0.03, 0.14], [0.03, -0.14]]);
+  const charge = box(g, 0.03, 0.014, 0.03, P.grey, -0.046, 0.05, -0.05); charge.userData.keep = true;
+  return { g, muzzle: spot(g, 0, 0.03, -0.93), eject: spot(g, 0.04, 0.05, 0), noShell: true, mag, charge, left: hands(g, P, [0, -0.085, 0.095], [0, -0.07, -0.35]), slide: null,
+    hip: new THREE.Vector3(0.15, -0.13, -0.36), ads: new THREE.Vector3(0, -0.0781, -0.25), scale: 0.64 };
+}
+
+// ------------------------------------------------------------------ Firefly: little machine pistol with a jar of light for a magazine
+function buildFirefly(P) {
+  const g = new THREE.Group(), slide = new THREE.Group(); g.add(slide);
+  box(slide, 0.044, 0.046, 0.2, P.cream, 0, 0.037, -0.05); box(slide, 0.046, 0.006, 0.16, P.accent, 0, 0.062, -0.06); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) box(slide, 0.003, 0.028, 0.007, P.dark, s * 0.0225, 0.037, 0.04 - i * 0.013);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.003, 10), P.lime); m.rotation.z = Math.PI / 2; m.position.set(s * 0.023, 0.04, -0.06 - i * 0.026); slide.add(m); }
+  box(slide, 0.006, 0.012, 0.008, P.lime, 0, 0.068, -0.14); box(slide, 0.008, 0.012, 0.008, P.dark, -0.011, 0.068, 0.04); box(slide, 0.008, 0.012, 0.008, P.dark, 0.011, 0.068, 0.04);
+  cylZ(g, 0.013, 0.07, P.metal, 0, 0.036, -0.18, 12); for (let i = 0; i < 3; i++) cylZ(g, 0.018, 0.007, P.dark, 0, 0.036, -0.17 - i * 0.016, 12);
+  box(g, 0.042, 0.032, 0.18, P.poly, 0, 0.001, -0.05); box(g, 0.028, 0.05, 0.026, P.poly, 0, -0.03, -0.12, 0.15);
+  box(g, 0.042, 0.12, 0.054, P.poly, 0, -0.07, 0.03, -0.24); for (let i = 0; i < 4; i++) box(g, 0.0445, 0.006, 0.04, P.dark, 0, -0.04 - i * 0.02, 0.03 + i * 0.005, -0.24);
+  const mag = new THREE.Group(); g.add(mag);
+  box(mag, 0.03, 0.11, 0.04, P.metal, 0, -0.08, 0.034, -0.24); box(mag, 0.034, 0.06, 0.042, P.lime, 0, -0.155, 0.053, -0.24); box(mag, 0.04, 0.014, 0.052, P.accent, 0, -0.19, 0.062, -0.24);
+  box(g, 0.008, 0.006, 0.055, P.poly, 0, -0.03, -0.03); box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.02, -0.015, -0.2);
+  const right = new THREE.Group(); g.add(right); box(right, 0.06, 0.08, 0.07, P.glove, 0.006, -0.075, 0.04, -0.24); arm(right, P, [0.01, -0.12, 0.07], [0.06, -0.22, 0.38]);
+  const left = new THREE.Group(); g.add(left); box(left, 0.05, 0.075, 0.065, P.glove, -0.03, -0.08, 0.035, -0.24, 0, 0.15); arm(left, P, [-0.035, -0.12, 0.06], [-0.15, -0.23, 0.3]);
+  return { g, muzzle: spot(g, 0, 0.036, -0.22), eject: spot(g, 0.026, 0.046, -0.04), mag, charge: null, slide, left,
+    hip: new THREE.Vector3(0.13, -0.12, -0.3), ads: new THREE.Vector3(0, -0.0452, -0.33), scale: 0.64 };
+}
+
+// Extra detail on the first six guns.
+const DRESS = {
+  rifle(g, P) { stripes(g, P.cream, 0.0375, 0.035, 0.07, 3, 0.034, 0.018); screws(g, P, 0.038, [[0.05, -0.2], [0.012, -0.2], [0.05, 0.02]]); box(g, 0.03, 0.02, 0.07, P.poly, 0.045, 0.045, -0.44); cylZ(g, 0.01, 0.03, P.lens, 0.046, 0.045, -0.485, 10); cylZ(g, 0.0125, 0.01, P.metal, 0.046, 0.045, -0.478, 10); box(g, 0.006, 0.008, 0.03, P.accent, 0.039, -0.015, 0.02); },
+  smg(g, P) { box(g, 0.076, 0.026, 0.1, P.cream, 0, 0.05, -0.17); stripes(g, P.accent, 0.0385, 0.05, -0.14, 3, 0.022, 0.018); screws(g, P, 0.036, [[0.05, 0.02], [0.01, 0.02], [0.01, -0.2]]); cylZ(g, 0.016, 0.012, P.accent, 0, 0.034, -0.455, 12); },
+  shotgun(g, P) { for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.05, 10), P.shell); s.position.set(-0.044, 0.035, 0.06 - i * 0.026); g.add(s); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0102, 0.0102, 0.012, 10), P.brass); b.position.set(-0.044, 0.012, 0.06 - i * 0.026); g.add(b); } box(g, 0.006, 0.024, 0.11, P.dark, -0.036, 0.03, 0.02); cylZ(g, 0.021, 0.03, P.brass, 0, 0.052, -0.735, 14); screws(g, P, 0.035, [[0.06, 0.1], [0.02, 0.1]]); box(g, 0.05, 0.012, 0.14, P.brass, 0, 0.036, 0.22, 0.08); },
+  sniper(g, P) { for (let i = 0; i < 3; i++) box(g, 0.073, 0.03, 0.02, P.cream, 0, 0.036, 0.1 - i * 0.05); cylZ(g, 0.016, 0.05, P.accent, 0, 0.03, -0.93, 12); screws(g, P, 0.036, [[0.05, -0.2], [0.012, -0.2]]); cylZ(g, 0.036, 0.008, P.accent, 0, 0.115, -0.25, 16); box(g, 0.05, 0.07, 0.1, P.poly, 0, 0, 0.42); },
+  pistol(g, P) { screws(g, P, 0.021, [[-0.05, 0.03], [-0.1, 0.045]]); box(g, 0.03, 0.026, 0.06, P.poly, 0, -0.036, -0.115); cylZ(g, 0.009, 0.006, P.lens, 0, -0.036, -0.148, 10); box(g, 0.043, 0.02, 0.03, P.cream, 0, -0.085, 0.04, -0.24); },
+  hcannon(g, P) { for (const s of [-1, 1]) box(g, 0.006, 0.1, 0.045, P.wood, s * 0.027, -0.08, 0.032, -0.22); screws(g, P, 0.0305, [[-0.05, 0.028], [-0.11, 0.042]]); cylZ(g, 0.02, 0.018, P.brass, 0, 0.04, -0.212, 14); },
+};
+
 // ------------------------------------------------------------------ knife
 function buildKnife(P) {
   const g = new THREE.Group();
@@ -366,13 +495,14 @@ function buildThrowRig(P) {
 }
 
 // The same weapons as seen in other people's hands: no arms, everything merged into one mesh.
-const BUILD = { rifle: buildRifle, sniper: buildSniper, pistol: buildPistol, smg: buildSmg, shotgun: buildShotgun, hcannon: buildHcannon, knife: buildKnife };
-const FINISH = { metal: 'metal', grey: 'metal', blade: 'metal', brass: 'metal', poly: 'paint', accent: 'paint', wood: 'leather' };
+const BUILD = { rifle: buildRifle, sniper: buildSniper, pistol: buildPistol, smg: buildSmg, shotgun: buildShotgun, hcannon: buildHcannon, volt: buildVolt, lmg: buildLmg, rail: buildRail, firefly: buildFirefly, knife: buildKnife };
+const make = (id, P) => { const m = BUILD[id](P); if (DRESS[id]) DRESS[id](m.g, P); return m; };
+const FINISH = { metal: 'metal', grey: 'metal', blade: 'metal', brass: 'metal', poly: 'paint', accent: 'paint', cream: 'paint', moss: 'paint', wood: 'leather' };
 const worldCache = new Map();
 export function worldGun(id, color, material) {
   const key = id + color;
   if (!worldCache.has(key)) {
-    const P = palette(color), m = BUILD[id](P), g = new THREE.Group(), skip = new Set([P.glove, P.sleeve, P.cuff, P.lens, P.dot, P.shell]);
+    fine = false; const P = palette(color), m = make(id, P); fine = true; const g = new THREE.Group(), skip = new Set([P.glove, P.sleeve, P.cuff, P.lens, P.dot, P.shell]);
     m.g.updateMatrixWorld(true);
     m.g.traverse(o => {
       if (!o.isMesh || skip.has(o.material)) return;
@@ -383,6 +513,23 @@ export function worldGun(id, color, material) {
     worldCache.set(key, { geo: fusePart(g, key, new THREE.Color(color), material).mesh.geometry, muzzle });
   }
   const w = worldCache.get(key); return { mesh: new THREE.Mesh(w.geo, material), muzzle: w.muzzle };
+}
+
+// Side-on pictures of the guns for the Armory, drawn once with a throwaway renderer.
+export async function gunPictures(color, ids, each, go) {
+  await new Promise(q => setTimeout(q, 60)); if (!go()) return;
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), W = 360, H = 150; r.setSize(W, H); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.25;
+  const s = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10), pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  const l = new THREE.DirectionalLight('#fff4e0', 2.4); l.position.set(2, 3, 1); s.add(new THREE.HemisphereLight('#ffffff', '#9a8f80', 1.6), l);
+  const P = palette(color), skin = new Set([P.glove, P.sleeve, P.cuff]);
+  for (const id of ids) {
+    await new Promise(q => setTimeout(q, 16)); if (!go()) break;
+    const m = make(id, P), drop = []; m.g.traverse(o => { if (o.isMesh && (skin.has(o.material) || (o.parent && o.parent.visible === false))) drop.push(o); }); for (const o of drop) o.removeFromParent();
+    s.add(m.g); const B = new THREE.Box3().setFromObject(m.g), c = B.getCenter(new THREE.Vector3()), z = B.getSize(new THREE.Vector3()), w = Math.max(z.z, z.y * W / H) * 0.54;
+    Object.assign(cam, { left: -w, right: w, top: w * H / W, bottom: -w * H / W }); cam.updateProjectionMatrix(); cam.position.set(c.x + 3, c.y + 0.75, c.z + 0.5); cam.lookAt(c);
+    r.render(s, cam); each(id, r.domElement.toDataURL('image/png')); s.remove(m.g); m.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  }
+  s.environment.dispose(); r.dispose(); r.forceContextLoss?.();
 }
 
 // ------------------------------------------------------------------ spring
@@ -419,19 +566,9 @@ export class ViewModel {
     const rim = new THREE.DirectionalLight('#9fd0ff', 1.0); rim.position.set(-1.5, 0.5, -1); this.scene.add(rim);
     const P = palette(accent);
     this.holder = new THREE.Group(); this.scene.add(this.holder);
-    this.models = { rifle: buildRifle(P), sniper: buildSniper(P), pistol: buildPistol(P), knife: buildKnife(P), smg: buildSmg(P), shotgun: buildShotgun(P), hcannon: buildHcannon(P) };
-    for (const k in this.models) {
-      const m = this.models[k];
-      mergeByMaterial(m.g);
-      m.g.visible = false; m.g.scale.setScalar(m.scale); this.holder.add(m.g);
-      if (m.mag) m.magHome = m.mag.position.clone();
-      if (m.left) m.leftHome = m.left.position.clone();
-      if (m.slide) m.slideHome = m.slide.position.clone();
-      if (m.charge) m.chargeHome = m.charge.position.clone();
-      if (m.bolt) m.boltHome = m.bolt.position.clone();
-      if (m.pump) m.pumpHome = m.pump.position.clone();
-      if (m.knife) m.knifeRot = m.knife.rotation.clone();
-    }
+    // each gun is built the first time it is drawn
+    this.models = {}; this._P = P;
+    for (const k of ['rifle', 'pistol', 'knife']) this._model(k);
     this.current = 'rifle'; this.models.rifle.g.visible = true;
     this.rig = buildThrowRig(P); this.rig.g.scale.setScalar(0.72); this.scene.add(this.rig.g);
     this.throwT = -1; this.throwDur = 0.36; this.throwRelease = 0.28;
@@ -442,7 +579,7 @@ export class ViewModel {
     this.slideKick = 0; this.time = 0; this.prevVy = 0;
     const fc = document.createElement('canvas'); fc.width = fc.height = 64;
     const fg = fc.getContext('2d'); const grd = fg.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grd.addColorStop(0, 'rgba(255,255,240,1)'); grd.addColorStop(0.3, 'rgba(255,210,110,0.85)'); grd.addColorStop(1, 'rgba(255,120,20,0)');
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.3, 'rgba(255,240,215,0.8)'); grd.addColorStop(1, 'rgba(255,210,170,0)');
     fg.fillStyle = grd; fg.fillRect(0, 0, 64, 64);
     this.flashSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     this.flashSprite.visible = false; this.scene.add(this.flashSprite);
@@ -455,9 +592,23 @@ export class ViewModel {
     this.shellIdx = 0;
   }
 
+  _model(k) {
+    const m = this.models[k] || (this.models[k] = make(k, this._P)); if (m.ready) return m; m.ready = true;
+      mergeByMaterial(m.g);
+      m.g.visible = false; m.g.scale.setScalar(m.scale); this.holder.add(m.g);
+      if (m.mag) m.magHome = m.mag.position.clone();
+      if (m.left) m.leftHome = m.left.position.clone();
+      if (m.slide) m.slideHome = m.slide.position.clone();
+      if (m.charge) m.chargeHome = m.charge.position.clone();
+      if (m.bolt) m.boltHome = m.bolt.position.clone();
+      if (m.pump) m.pumpHome = m.pump.position.clone();
+      if (m.knife) m.knifeRot = m.knife.rotation.clone();
+    return m;
+  }
+
   get busy() { return this.action === 'slash' || this.action === 'quick'; }
 
-  _show(id) { for (const k in this.models) this.models[k].g.visible = k === id; }
+  _show(id) { this._model(id); for (const k in this.models) this.models[k].g.visible = k === id; }
 
   setWeapon(id, instant = false) {
     if (id === this.current && !instant) return;
@@ -485,12 +636,13 @@ export class ViewModel {
   fire(weapon) {
     if (this.action === 'inspect') { this.action = null; this._resetParts(); }
     // [up kick, back kick, pitch kick, flash time]
-    const K = { pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045] }[weapon] || [0.12, 0.7, 2.6, 0.045];
+    const K = { pistol: [0.25, 0.9, 6, 0.045], hcannon: [0.55, 1.5, 13, 0.06], sniper: [0.4, 1.6, 9, 0.06], shotgun: [0.5, 2.0, 11, 0.07], volt: [0.08, 0.55, 2, 0.05], lmg: [0.16, 0.95, 2.8, 0.05], rail: [0.5, 2.2, 12, 0.09], firefly: [0.1, 0.45, 3, 0.035], smg: [0.08, 0.5, 1.8, 0.04], rifle: [0.12, 0.7, 2.6, 0.045] }[weapon] || [0.12, 0.7, 2.6, 0.045];
     const adsK = 1 - this.ads * 0.55;
     this.posSpring.kick((Math.random() - 0.5) * 0.06 * adsK, K[0] * adsK, K[1] * adsK);
     this.rotSpring.kick(K[2] * adsK, (Math.random() - 0.5) * 1.2 * adsK, (Math.random() - 0.5) * (weapon === 'hcannon' ? 4 : 1.6) * adsK);
-    this.flashT = K[3]; this.flashSize = weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'rifle' ? 0.16 : 0.11;
-    if (weapon === 'pistol' || weapon === 'hcannon') this.slideKick = 0.06;
+    this.flashT = K[3]; this.flashSize = weapon === 'rail' ? 0.3 : weapon === 'shotgun' || weapon === 'hcannon' ? 0.2 : weapon === 'smg' ? 0.12 : weapon === 'rifle' || weapon === 'volt' || weapon === 'lmg' ? 0.16 : 0.11;
+    const tint = (WEAPONS[weapon].fx || {}).color || '#ffd08a'; this.flashSprite.material.color.set(tint); this.flash.color.set(tint);
+    if (weapon === 'pistol' || weapon === 'hcannon' || weapon === 'firefly') this.slideKick = 0.06;
     if (weapon !== 'sniper' && weapon !== 'shotgun') this._ejectShell();
   }
   pump(dur) { if (this.current === 'shotgun') this._start('pump', dur); }
@@ -501,7 +653,7 @@ export class ViewModel {
 
   _ejectShell(red = false) {
     const m = this.models[this.current];
-    if (!m.eject) return;
+    if (!m.eject || m.noShell) return;
     const s = this.shells[this.shellIdx]; this.shellIdx = (this.shellIdx + 1) % this.shells.length;
     s.m.material = red ? this.shellRedMat : this.brassMat;
     s.m.scale.setScalar(red ? 2.4 : this.current === 'hcannon' ? 1.4 : 1);
@@ -527,7 +679,7 @@ export class ViewModel {
     dt = Math.max(0, dt);
     this.time += dt;
     const id = this.action === 'quick' ? 'knife' : this.current;
-    const m = this.models[id];
+    const m = this._model(id);
     const canAds = id !== 'knife' && this.action !== 'reload';
     if (ads && this.action === 'inspect') { this.action = null; this._resetParts(); }
     this.ads += (((ads && canAds) ? 1 : 0) - this.ads) * Math.min(1, dt * 16);
@@ -657,8 +809,8 @@ export class ViewModel {
 
   _reloadAnim(id, m, k, pos, rot) {
     const tilt = smooth(0, 0.12, k) * (1 - smooth(0.86, 1, k));
-    if (id === 'rifle' || id === 'smg') {
-      const smg = id === 'smg';
+    if (id === 'rifle' || id === 'smg' || id === 'volt' || id === 'lmg' || id === 'rail') {
+      const smg = id === 'smg' || id === 'rail';
       pos.y -= tilt * 0.035; pos.x -= tilt * 0.02; rot(tilt * 0.12, tilt * 0.18, tilt * (smg ? 0.6 : 0.45));
       const seat = this._magSwap(m, k, 0.14, 0.46, 0.64, 0.42, [0.05, 0.35, 0.12]);
       pos.y += seat * 0.014; rot(seat * 0.04, 0, 0);
@@ -676,7 +828,7 @@ export class ViewModel {
       const seat = this._magSwap(m, k, 0.24, 0.5, 0.66, 0.35, [0, 0.3, 0.25]);
       pos.y += seat * 0.012;
       rot(back * 0.03, 0, open * 0.06);
-    } else if (id === 'pistol' || id === 'hcannon') {
+    } else if (id === 'pistol' || id === 'hcannon' || id === 'firefly') {
       const heavy = id === 'hcannon';
       pos.y -= tilt * 0.02; rot(tilt * 0.25, tilt * 0.12, tilt * (heavy ? 0.5 : 0.35));
       // wrist flick to drop the mag

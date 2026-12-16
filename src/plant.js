@@ -12,6 +12,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const BUY = [
   { id: 'rifle', kind: 'gun' }, { id: 'smg', kind: 'gun' }, { id: 'shotgun', kind: 'gun' }, { id: 'sniper', kind: 'gun' },
   { id: 'hcannon', kind: 'gun' }, { id: 'armour', name: 'ARMOUR' }, { id: 'nade', name: 'FRAG' }, { id: 'kit', name: 'DEFUSE KIT' },
+  { id: 'volt', kind: 'gun' }, { id: 'lmg', kind: 'gun' }, { id: 'rail', kind: 'gun' }, { id: 'firefly', kind: 'gun' },   // after the rest, so keys 1-8 stay what they were
 ];
 
 function signTexture(letter, color) {
@@ -271,7 +272,7 @@ export class PlantMode {
     const wantSniper = b.role === 'sniper';
     if (!inv.primary) {
       if (wantSniper && p.money >= PLANT.prices.sniper + PLANT.prices.armour) { buy('sniper'); buy('armour'); }
-      else if (p.money >= PLANT.prices.rifle + PLANT.prices.armour) { buy(Math.random() < 0.75 ? 'rifle' : 'shotgun'); buy('armour'); }
+      else if (p.money >= PLANT.prices.rifle + PLANT.prices.armour) { buy(['rifle', 'rifle', 'rifle', 'shotgun', 'volt'][Math.floor(Math.random() * 5)]); buy('armour'); }
       else if (p.money >= 2000 || (!pistolRound && p.money >= PLANT.prices.smg && Math.random() < 0.5)) { buy(p.money >= PLANT.prices.rifle ? 'rifle' : 'smg'); }
       else if (pistolRound) { if (Math.random() < 0.5) buy('armour'); else buy('hcannon'); }
     } else if (inv.armour < 50 && p.money >= PLANT.prices.armour) buy('armour');

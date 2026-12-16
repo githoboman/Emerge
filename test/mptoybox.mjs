@@ -22,6 +22,14 @@ const pf = await G(B, () => { const g = window.__hoptown.game, l = g.brk.list, i
 r = await both((i) => window.__hoptown.game.brk.list[i].state, pf); ok('puff state agrees', eq(r), JSON.stringify(r));
 const z = await G(B, async () => { const g = window.__hoptown.game, q = g.inter.zips[0].a; g.local.ms.pos = [...q]; g.local.ms.vel = [0, 0, 0]; await new Promise(r => setTimeout(r, 300)); g.input.pressed.add('KeyF'); await new Promise(r => setTimeout(r, 700)); return !!g.local.zip; });
 const seen = await G(A, () => { const g = window.__hoptown.game, b = [...g.players.values()].find(p => p.name === 'Bob'), s = b.snaps || b.buf || []; return [g.posOf(b).map(v => +v.toFixed(1)), g.inter.zips[0].a.map(v => +v.toFixed(1))]; }); ok('zipline ride visible to the other player', z && Math.hypot(seen[0][0] - seen[1][0], seen[0][2] - seen[1][2]) > 0.5, JSON.stringify([z, seen]));
+// Bob takes a jetpack, flies, uses it up and takes another; Alice sees the pack and the flames each time
+const fly = (n) => G(B, async (n) => { const g = window.__hoptown.game, L = g.local, it = g.inter.items.filter(i => i.kind === 'jet')[n], w = (t) => new Promise(r => setTimeout(r, t)); L.zip = null; L.hp = 100; L.ms.pos = [it.pos[0], it.pos[1] + 0.1, it.pos[2]]; L.ms.vel = [0, 0, 0]; await w(900); const got = L.jet; g.forceInput = true; g.input.keys.add('Space'); await w(1200); return [got, L.ms.pos[1] - it.pos[1]]; }, n);
+for (const n of [0, 1]) {
+  const f = await fly(n), s = await G(A, () => { const g = window.__hoptown.game, b = [...g.players.values()].find(p => p.name === 'Bob'); return [b.rj, !!(b.avatar.pack && b.avatar.pack.visible)]; });
+  await G(B, () => { const g = window.__hoptown.game; g.input.keys.delete('Space'); g.local.jet = 0.001; }); await sleep(900);
+  const gone = await G(A, () => { const b = [...window.__hoptown.game.players.values()].find(p => p.name === 'Bob'); return [b.rj, b.avatar.pack.visible]; });
+  ok('jetpack ' + (n + 1) + ' flies and shows for the other player', f[0] > 3 && f[1] > 3 && s[0] === 2 && s[1] && gone[0] === 0 && !gone[1], JSON.stringify([f, s, gone]));
+}
 await A.close(); await sleep(6000);
 r = await G(B, () => { const g = window.__hoptown.game; return [g.isHost, g.zones.zones.map(z => z.id + z.owner), g.teamScore]; }); ok('host migration keeps the match', r[0] && r[1][0] === 'A' + team && r[2][team] > 0, JSON.stringify(r));
 ok('no errors', !errs.filter(e => !/404|ERR_/.test(e)).length, errs.slice(0, 5).join('\n')); await b.close(); console.log(fail ? fail + ' FAILED' : 'ALL PASSED'); process.exit(fail ? 1 : 0);

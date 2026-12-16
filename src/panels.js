@@ -7,7 +7,7 @@ const ARMOUR = '<svg viewBox="0 0 32 32"><path d="M16 2l12 5v8c0 8-5 13-12 15C9 
 const KIT = '<svg viewBox="0 0 32 32"><path d="M4 9h24v17H4zM11 5h10v4h-3V7h-4v2h-3zM14 12h4v4h4v4h-4v4h-4v-4h-4v-4h4z"/></svg>';
 export const ITEM_ICONS = { armour: ARMOUR, kit: KIT, nade: ICONS.grenade };
 
-export const LOADOUT_KEYS = [...PRIMARIES, ...SECONDARIES];   // 1-4 primaries, 5-6 sidearms
+export const LOADOUT_KEYS = [...PRIMARIES, ...SECONDARIES];   // in key order: the first nine have number keys
 
 let closeKey = 'B';
 export function setPanelKey(k) { closeKey = k; }

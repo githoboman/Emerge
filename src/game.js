@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
 import { buildMap, PLANT_MAPS, ZONE_MAPS } from './maps/index.js';
-import { Interactions, PICKUPS, AMP, puffDefs } from './interact.js';
+import { Interactions, PICKUPS, AMP, JET, puffDefs } from './interact.js';
 import { Takeover } from './takeover.js';
 import { Toys } from './toys.js';
 import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
@@ -180,7 +180,7 @@ export class Game {
   }
   _botLoadout(bot) {
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
-    return { primary: bot.role === 'sniper' ? 'sniper' : pick(['rifle', 'rifle', 'smg', 'smg', 'shotgun']), secondary: Math.random() < 0.4 ? 'hcannon' : 'pistol' };
+    return { primary: bot.role === 'sniper' ? pick(['sniper', 'sniper', 'rail']) : pick(['rifle', 'rifle', 'smg', 'smg', 'shotgun', 'volt', 'lmg']), secondary: pick(['pistol', 'pistol', 'hcannon', 'firefly']) };
   }
 
   _applyEnv() {
@@ -415,7 +415,7 @@ export class Game {
   // ---------------------------------------------------------------- players
   addPlayer(id, { name, color, char, isBot = false, isLocal = false, owner, team = null }) {
     const p = {
-      id, name, color, char: charOf(char), isBot, isLocal, owner, team, zip: null, ampUntil: 0,
+      id, name, color, char: charOf(char), isBot, isLocal, owner, team, zip: null, ampUntil: 0, jet: 0, jetLeft: 0, jetOn: false, rj: 0,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
       prevPos: [0, 0, 0], rpos: [0, -50, 0], rvel: [0, 0, 0], rc: false, rg: true, snaps: [],
       yaw: 0, pitch: 0, hp: PLAYER.maxHealth, alive: false, respawnAt: 0, protectUntil: 0,
@@ -452,7 +452,7 @@ export class Game {
 
   spawn(p) {
     const enemies = [...this.players.values()].filter(o => o !== p && o.alive && !o.afk && this.isEnemy(o, p));
-    p.zip = null; p.ampUntil = 0;
+    p.zip = null; p.ampUntil = 0; p.jet = 0; p.jetOn = false; p.rj = 0;
     const base = this.zones && p.team && !p.afk ? this.zones.spawnPool(p.team, this.map.teamSpawns[p.team]) : null;
     const pool = base || (p.afk ? this.map.afkSpawns : this.plant && p.team ? this.map.plant[this.plant.roleOf(p) === 'attack' ? 'attack' : 'defend'] : (this.teams && p.team ? this.map.teamSpawns[p.team] : this.map.spawns));
     const scored = pool.map(s => {
@@ -522,7 +522,7 @@ export class Game {
 
   spreadFor(p, adsAmt) {
     const W = WEAPONS[p.weapon];
-    let s = W.spreadHip + (W.spreadAds - W.spreadHip) * adsAmt + p.bloom;
+    let s = W.spreadHip + (W.spreadAds - W.spreadHip) * adsAmt + (p.bloom < 0 ? p.bloom * (1 - adsAmt * 0.9) : p.bloom);
     const vel = p.ms ? p.ms.vel : p.rvel;
     const onGround = p.ms ? p.ms.onGround : p.rg;
     const sp = Math.hypot(vel[0], vel[2]);
@@ -572,6 +572,7 @@ export class Game {
       wh = { ...h, t: tIn }; break;
     }
     let bestT = wh ? wh.t : 250, target = null, head = false;
+    const wall = bestT, line = [];   // rail beams keep going through everyone up to the wall
     for (const o of this.players.values()) {
       if (o === p || !o.alive || o.afk || !this.isEnemy(p, o)) continue;
       const hb = this.hitboxes(o);
@@ -579,10 +580,12 @@ export class Game {
       if (rh && rh.t < bestT) { bestT = rh.t; target = o; head = true; }
       const rb = rayBox(eye[0], eye[1], eye[2], d[0], d[1], d[2], hb.body[0], hb.body[1]);
       if (rb && rb.t < bestT) { bestT = rb.t; target = o; head = false; }
+      if (W.pierce) { const t = Math.min(rh ? rh.t : Infinity, rb ? rb.t : Infinity); if (t < wall) line.push({ target: o, t, head: !!rh && rh.t <= t }); }
     }
+    if (W.pierce) bestT = wall;
     let mult = 1;
     for (const l of layers) if (l.tIn < bestT) mult *= l.keep;
-    return { wh, t: bestT, target, head, mult, layers: layers.filter(l => l.tIn < bestT), eye, d, point: [eye[0] + d[0] * bestT, eye[1] + d[1] * bestT, eye[2] + d[2] * bestT] };
+    return { wh, t: bestT, target, head, mult, line, layers: layers.filter(l => l.tIn < bestT), eye, d, point: [eye[0] + d[0] * bestT, eye[1] + d[1] * bestT, eye[2] + d[2] * bestT] };
   }
 
   // Hitscan shot (or a spread of pellets). Returns {target, head, point} of the first ray.
@@ -602,7 +605,7 @@ export class Game {
       if (!first) first = r;
       ends.push(r.point);
       this.toys.shot(eye, d, r.t, W.damage);
-      if (n > 1 && i % 2 === 0) this.effects.tracer(from, r.point, 0.6);
+      if (n > 1 && i % 2 === 0) this.effects.tracer(from, r.point, 0.6, '#ffb765');
       for (const l of r.layers) {   // splinters + a hole on both faces of each sheet shot through
         const pin = [r.eye[0] + r.d[0] * l.tIn, r.eye[1] + r.d[1] * l.tIn, r.eye[2] + r.d[2] * l.tIn];
         const pout = [r.eye[0] + r.d[0] * l.tOut, r.eye[1] + r.d[1] * l.tOut, r.eye[2] + r.d[2] * l.tOut];
@@ -612,7 +615,11 @@ export class Game {
         this.effects.hole(pout, l.normal.map(v => -v), n > 1 ? 0.6 : 0.9);
         if (n === 1) this.effects.burst(pout, 4, '#d8c49a', 2.2, 0.4, r.d, 8, 0.05);
       }
-      if (r.target) {
+      for (const x of r.line) {
+        const at = [0, 1, 2].map(k => eye[k] + d[k] * x.t); let keep = 1; for (const l of r.layers) if (l.tIn < x.t) keep *= l.keep;
+        hits.set(x.target, { dmg: W.damage * keep * (x.head ? W.headMul : 1), head: x.head, point: at });
+      }
+      if (r.target && !W.pierce) {
         let dmg = W.damage * r.mult;
         if (r.t > W.falloffStart) dmg = Math.max(W.minDamage, W.damage - (W.damage - W.minDamage) * Math.min(1, (r.t - W.falloffStart) / (W.falloffEnd - W.falloffStart)));
         if (r.head) dmg *= W.headMul;
@@ -627,19 +634,39 @@ export class Game {
     p.mag[p.weapon]--;
     p.nextShot = Math.max(p.nextShot + W.interval, this.time + W.interval * 0.5);
     if (p.nextShot < this.time) p.nextShot = this.time + W.interval;
-    p.bloom = Math.min(W.bloomMax, p.bloom + W.bloomPerShot);
+    p.bloom = Math.max(W.bloomMin || 0, Math.min(W.bloomMax, p.bloom + W.bloomPerShot));
     p.protectUntil = 0; p.firedSinceSpawn = true;
 
-    if (n === 1) this.effects.tracer(from, first.point);
+    // lightning leaps from whoever was hit to one more enemy close to them
+    let chain = null;
+    if (W.arc && first.target) {
+      let best = W.arc.range, to = null;
+      for (const o of this.players.values()) {
+        if (o === p || o === first.target || !o.alive || o.afk || !this.isEnemy(p, o)) continue;
+        const q = this.posOf(o), c = [q[0], q[1] + 1.1, q[2]], l = Math.hypot(c[0] - first.point[0], c[1] - first.point[1], c[2] - first.point[2]);
+        if (l < best && this.world.lineOfSight(first.point, c)) { best = l; to = o; chain = c; }
+      }
+      if (to) hits.set(to, { dmg: W.damage * W.arc.mul, head: false, point: chain });
+    }
+    this.shotFx(p.weapon, from, ends, chain);
     sfx.shot(p.weapon, p.isLocal ? null : this.posOf(p));
-    if (p.avatar && (!p.isLocal || this.tp.on)) { this.effects.muzzleFlash(from, W.heavy || n > 1 ? 0.8 : 0.5); p.avatar.shoot(); }
+    if (p.avatar && (!p.isLocal || this.tp.on)) { this.effects.muzzleFlash(from, W.heavy || n > 1 ? 0.8 : 0.5, W.fx && W.fx.color); p.avatar.shoot(); }
     for (const [t, h] of hits) {
       if (!t.isLocal) this.effects.blood(h.point, t.color);
       this.applyHit(p, t, Math.round(h.dmg), h.head, p.weapon);
     }
-    if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, w: p.weapon });
+    if (this.net && (p.isLocal || p.isBot)) this.net.send('shot', { id: p.id, o: from.map(r2), e: ends[0].map(r2), es: n > 1 ? ends.slice(1).map(e => e.map(r2)) : undefined, c: chain ? chain.map(r2) : undefined, w: p.weapon });
     if (p.mag[p.weapon] <= 0) this.reload(p);
     return { target: first.target, head: first.head, point: first.point };
+  }
+
+  // what a shot looks like on its way: tracer, lightning or a rail beam
+  shotFx(id, from, ends, chain = null) {
+    const fx = (WEAPONS[id] || {}).fx || {}, E = this.effects;
+    if (ends.length > 1) return;
+    if (fx.kind === 'bolt') { E.bolt(from, ends[0], fx.color); if (chain) E.bolt(ends[0], chain, '#ffffff'); }
+    else if (fx.kind === 'beam') E.beam(from, ends[0], fx.color);
+    else E.tracer(from, ends[0], fx.hot ? 1.3 : 1, fx.color, id === 'sniper' ? 0.16 : 0.08);
   }
 
   hitboxes(o) {
@@ -771,10 +798,10 @@ export class Game {
   onDeath(msg) {
     const v = this.players.get(msg.v);
     if (!v) return;
-    v.alive = false; v.zip = null; v.ampUntil = 0;
+    v.alive = false; v.zip = null; v.ampUntil = 0; v.jet = 0; v.jetOn = false; v.rj = 0;
     const k = msg.k && msg.k !== msg.v ? this.players.get(msg.k) : null;
     v.deaths++; v.streak = 0; v.killedBy = k ? k.id : null;
-    if (msg.p) this.effects.burst([msg.p[0], msg.p[1] + 1, msg.p[2]], 40, v.color, 5, 0.8);
+    if (msg.p) this.effects.ko([msg.p[0], msg.p[1] + 1, msg.p[2]], v.color, !!msg.h, ((WEAPONS[msg.w] || {}).fx || {}).color);
     if (k) {
       k.kills++; k.streak++; k.best = Math.max(k.best, k.streak);
       k.score += MATCH.scoreKill + (msg.h ? MATCH.scoreHeadshotBonus : 0) + (k.streak >= 3 ? MATCH.scoreStreakBonus * k.streak : 0);
@@ -1157,12 +1184,12 @@ export class Game {
       const p = this.players.get(d.id);
       if (!p || p.ms) return;
       const W = WEAPONS[d.w] || WEAPONS.rifle;
-      this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5);
+      this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5, W.fx && W.fx.color);
       if (p.avatar) p.avatar.shoot();
       { const v = [0, 1, 2].map(i => d.e[i] - d.o[i]), l = Math.hypot(...v) || 1; this.toys.shot(d.o, v.map(x => x / l), l, 20); }
-      const ends = [d.e, ...(d.es || [])];
+      const ends = [d.e, ...(d.es || [])]; this.shotFx(d.w, d.o, ends, d.c);
       ends.forEach((e, i) => {
-        if (!d.es || i % 2 === 0) this.effects.tracer(d.o, e, d.es ? 0.6 : 1);
+        if (d.es && i % 2 === 0) this.effects.tracer(d.o, e, 0.6, '#ffb765');
         const dx = e[0] - d.o[0], dy = e[1] - d.o[1], dz = e[2] - d.o[2], dl = Math.hypot(dx, dy, dz) || 1;
         const h = this.world.raycast(d.o[0], d.o[1], d.o[2], dx / dl, dy / dl, dz / dl, dl + 0.2);
         if (h && PENETRABLE.has(h.box.mat) && h.t < dl - 0.25) {
@@ -1318,12 +1345,12 @@ export class Game {
 
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, z: p.zip ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, z: p.zip ? 1 : 0, j: p.jet > 0 ? (p.jetOn ? 2 : 1) : 0, a: p.alive ? 1 : 0, w: p.weapon, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
     p.lastSeen = now();
-    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s, z: d.z });
+    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s, z: d.z }); p.rj = d.j || 0;
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
     if (!d.a && p.alive) p.alive = false;
@@ -1414,7 +1441,7 @@ export class Game {
     }
     if (this.panelOpen === 'buy' && (!this.plant || this.plant.ph !== 'buy')) this.setPanel(null);
     if (this.panelOpen) {
-      for (let i = 1; i <= 8; i++) if (pressed.has('Digit' + i)) { this._panelPick(i - 1); pressed.delete('Digit' + i); }
+      for (let i = 1; i <= 9; i++) if (pressed.has('Digit' + i)) { this._panelPick(i - 1); pressed.delete('Digit' + i); }
 
     }
     if (pressed.has('KeyX') && this.plant && L.alive) this.plant.drop(L);
@@ -1469,7 +1496,7 @@ export class Game {
     } else inp.clickL = false;
     const spraying = inp.mouseL && inputActive && WEAPONS[L.weapon].auto && this.time - (L.lastShotT ?? -9) < 0.2;
     if (!spraying) {
-      L.bloom = Math.max(0, L.bloom - dt * 0.12);
+      L.bloom = L.bloom < 0 ? Math.min(0, L.bloom + dt * 0.02) : Math.max(0, L.bloom - dt * 0.12);
       const rec = WEAPONS[L.weapon].bolt ? 6 : 7.5;
       this.view.recoil *= Math.exp(-dt * rec);
       this.view.recoilYaw *= Math.exp(-dt * rec);
@@ -1502,7 +1529,7 @@ export class Game {
       }
       if (p.nades < GRENADE.max && !this.plant) { p.nadeT += dt; if (p.nadeT >= GRENADE.rechargeTime) { p.nadeT = 0; p.nades++; } }
       if (p.blinkCd > 0 && !p.blink) p.blinkCd = Math.max(0, p.blinkCd - dt);
-      if (!p.isLocal) p.bloom = Math.max(0, p.bloom - dt * 0.1);
+      if (!p.isLocal) p.bloom = p.bloom < 0 ? Math.min(0, p.bloom + dt * 0.02) : Math.max(0, p.bloom - dt * 0.1);
       if (p.alive && !this.plant && this.time - p.lastHurt > PLAYER.regenDelay && p.hp < PLAYER.maxHealth) p.hp = Math.min(PLAYER.maxHealth, p.hp + PLAYER.regenRate * dt);
       if (!p.alive && this.match.phase !== 'end' && (this.time >= p.respawnAt || this.match.phase === 'warmup')) this.spawn(p);
     }
@@ -1524,7 +1551,7 @@ export class Game {
       this.acc -= SIM_DT; steps++;
       if (L.alive) {
         L.prevPos = [...L.ms.pos];
-        if (L.zip) this.inter.ride(L, SIM_DT); else stepMovement(L.ms, mvIn, SIM_DT, this.world);
+        if (L.zip) this.inter.ride(L, SIM_DT); else { this.inter.jet(L, mvIn, SIM_DT); stepMovement(L.ms, mvIn, SIM_DT, this.world); }
         if (L.ms.events.includes('step') || (L.ms.onGround && L.ms.pos[1] - L.prevPos[1] > 0.08 && L.ms.pos[1] - L.prevPos[1] < 0.6)) {
           const dy = L.ms.pos[1] - L.prevPos[1];
           if (dy > 0.05) this.view.step = Math.max(-0.6, this.view.step - dy);
@@ -1578,7 +1605,7 @@ export class Game {
       const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; p.avatar.setDetail(ql !== 'low' && d < (ql === 'high' ? 13 : 8) ? 2 : d < (ql === 'low' ? 5 : 14) ? 1 : 0); }
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
+      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, jet: this.inter.hasJet(p), alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
     }
 
     this._updateCamera(dt, mdx, mdy);
@@ -1754,6 +1781,7 @@ export class Game {
     else h.panel(null);
     h.setFlags(this.flags ? { A: this.flags.A, B: this.flags.B, names: (id) => { const c = this.players.get(id); return c ? c.name : ''; }, mine: L.team } : null);
     h.setZones(this.zones ? this.zones.hudState() : null);
+    h.setJet(L.alive && L.jet > 0 ? Math.min(L.jet / JET.fuel, L.jetLeft / 3) : 0, !!L.jetOn);
     h.setAmp(this.amped(L) ? (L.ampUntil - this.time) / AMP.time : 0, PICKUPS.amp.color);
     h.setAfk(!!L.afk);
     if (!L.alive && this.match.phase !== 'end') {

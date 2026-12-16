@@ -47,17 +47,8 @@
       </section>
 
       <section class="launch-dock">
-        <div class="field">
-          <span class="lbl">World</span>
-          <div class="mapsel" id="map-sel"></div>
-        </div>
-        <div class="field" style="position:relative">
-          <span class="lbl">Mode</span>
-          <div class="mode-row"><div class="seg" id="mode-seg"></div><button type="button" class="gear" id="rules-btn" title="Match rules" aria-label="Match rules" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button></div>
-          <div class="gpop" id="rules-pop" hidden><div class="pop-head"><span class="lbl">Match rules</span><button type="button" class="pop-x" data-close="rules-pop" aria-label="Close">✕</button></div><div class="rules" id="rules"></div><button type="button" class="btn sm" data-close="rules-pop">Done</button></div>
-        </div>
-        <p class="hint" id="mode-blurb"></p>
-        <div class="field view-row"><span class="lbl">View</span><div class="seg view-seg" role="group" aria-label="Camera view"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
+        <button type="button" id="match-card" aria-haspopup="dialog" aria-controls="picker"><span id="mc-art"></span><span class="mc-text"><b id="mc-mode"></b><span id="mc-map"></span><small id="mc-rules"></small></span><i>Change</i></button>
+        <div class="field view-row"><div class="seg view-seg" role="group" aria-label="Camera view"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
 
         <div class="play-subbar" role="tablist">
           <button type="button" class="play-sub on" data-psub="solo">With bots</button>
@@ -81,7 +72,7 @@
             <label for="room">Room code</label>
             <input id="room" maxlength="12" placeholder="Leave empty for a new room" autocomplete="off" spellcheck="false">
           </div>
-          <p class="hint" id="room-hint">Rooms are peer to peer. Share the code or the invite link and your friends land in this world and mode.</p>
+          <p class="hint" id="room-hint">Share the code and your friends land in this match.</p>
           <button id="play-online" class="go">Create or join</button>
           <p id="status" class="hint"></p>
         </div>
@@ -89,27 +80,16 @@
     </div>
 
     <div class="tab-body card subview" id="tab-armory">
-      <div class="armory-head">
-        <div>
-          <span class="mono lbl">ARMORY · FFA / TDM / CTF LOADOUT</span>
-          <h2 id="armory-sum">VX-9 RIFLE + K-12 SIDEARM</h2>
-        </div>
-        <p class="mono hint">In Plant &amp; Defuse you buy weapons in-round with <kbd>B</kbd>.</p>
-      </div>
-      <div class="armory-grid">
-        <div class="armory-weapons">
-          <div class="mono lbl sub">PRIMARY WEAPONS</div>
-          <div class="lo-grid armory-cards" id="lo-primary"></div>
-          <div class="mono lbl sub" style="margin-top:18px">SIDEARMS</div>
-          <div class="lo-grid two armory-cards" id="lo-secondary"></div>
-        </div>
-      </div>
+      <div class="armory-head"><h2 id="armory-sum"></h2><p class="hint">For every mode except Plant &amp; Defuse, where you buy guns each round.</p></div>
+      <div class="lo-grid armory-cards" id="lo-primary" aria-label="Main guns"></div>
+      <div class="lo-grid armory-cards" id="lo-secondary" aria-label="Sidearms"></div>
     </div>
 
     <div class="tab-body card subview" id="tab-controls">
-      <div class="binds-head"><span class="mono">CLICK A KEY TO CHANGE IT · ESC CANCELS · BACKSPACE CLEARS</span><button type="button" class="btn ghost sm" id="binds-reset">RESET DEFAULTS</button></div>
-      <div class="binds" id="binds"></div>
-      <p class="mono hint" id="binds-warn"></p>
+      <div class="ctl-head"><div class="seg" id="ctl-seg" role="tablist"><button type="button" data-c="keys">Keyboard</button><button type="button" data-c="pad">Gamepad</button><button type="button" data-c="touch">Touch</button></div><button type="button" class="btn ghost sm" id="ctl-reset">Reset</button></div>
+      <div class="ctl-pane" id="ctl-keys"><p class="hint">Click a key to change it. Esc cancels, Backspace clears.</p><div class="binds" id="binds"></div><p class="hint" id="binds-warn"></p><button type="button" id="binds-reset" hidden>Reset</button></div>
+      <div class="ctl-pane" id="ctl-pad"></div>
+      <div class="ctl-pane" id="ctl-touch"><div><h2>Buttons your size</h2><p>Make every on-screen button bigger or smaller, drag it where your thumbs want it, and set how see-through it is.</p></div><button type="button" class="go" id="te-open">Open the editor</button></div>
     </div>
 
     <div class="tab-body card subview gno-shell" id="tab-gno">
@@ -225,17 +205,29 @@
     <div class="tab-body card subview" id="tab-settings">
       <div class="field"><label class="mono" for="sens">SENSITIVITY <b id="sens-val"></b></label><input id="sens" type="range" min="0.1" max="4" step="0.05"></div>
       <div class="field"><label class="mono" for="padSens">CONTROLLER LOOK SPEED <b id="padSens-val"></b></label><input id="padSens" type="range" min="0.3" max="3" step="0.05"></div>
-      <div class="field pad-field"><span class="mono lbl">CONTROLLER</span><div id="pad-status"></div></div>
+      <div class="field pad-field"><span class="mono lbl">CONTROLLER</span><div id="pad-status"></div><button type="button" class="btn sm" id="go-pad">Change buttons</button></div>
       <div class="field"><label class="mono" for="touchSens">TOUCH LOOK SPEED <b id="touchSens-val"></b></label><input id="touchSens" type="range" min="0.3" max="3" step="0.05"></div>
       <div class="field"><label class="mono" for="fov">FIELD OF VIEW <b id="fov-val"></b></label><input id="fov" type="range" min="60" max="100" step="1"></div>
       <div class="field"><span class="mono lbl">CAMERA VIEW</span><div class="seg view-seg" role="group" aria-label="Camera view"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
       <div class="field"><label class="mono" for="volume">VOLUME <b id="volume-val"></b></label><input id="volume" type="range" min="0" max="1" step="0.05"></div>
       <div class="field"><label class="mono" for="music">MUSIC <b id="music-val"></b></label><input id="music" type="range" min="0" max="1" step="0.05"></div>
       <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
-      <div class="field"><span class="mono lbl">TOUCH CONTROLS</span><div class="seg seg3" id="touch-seg"><button type="button" data-t="auto">AUTO</button><button type="button" data-t="on">ON</button><button type="button" data-t="off">OFF</button></div></div>
+      <div class="field"><span class="mono lbl">TOUCH CONTROLS</span><div class="seg seg3" id="touch-seg"><button type="button" data-t="auto">AUTO</button><button type="button" data-t="on">ON</button><button type="button" data-t="off">OFF</button></div><button type="button" class="btn sm" id="go-touch">Size and move buttons</button></div>
+      <button type="button" class="btn sm" id="story-again">Watch the story</button>
       <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk" title="Slows the look near enemies on touch and controllers. Never used with a mouse."><input id="assist" type="checkbox"><span>AIM ASSIST (TOUCH, PAD)</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
     </div>
   </main>
+
+  <section id="picker" role="dialog" aria-modal="true" aria-label="Choose your match" hidden>
+    <div class="pk">
+      <div class="pk-head"><h2>Choose your match</h2><button type="button" class="pop-x" id="picker-x" aria-label="Close">✕</button></div>
+      <div id="mode-seg" role="radiogroup" aria-label="Mode"></div>
+      <div id="map-sel" role="radiogroup" aria-label="World"></div>
+      <div class="rules" id="rules"></div>
+      <p id="mode-blurb"></p>
+      <button type="button" class="go" id="picker-done">Ready</button>
+    </div>
+  </section>
 </div>
 
 <div id="hud" style="display:none">
@@ -280,6 +272,7 @@
   <div id="killpop"></div>
   <div id="pickup"></div>
   <div id="amp"><b>SUGAR RUSH</b><i></i></div>
+  <div id="jet"><b>JETPACK</b><i></i><span id="jet-tip"></span></div>
   <div id="centerbig"></div>
 
   <div id="streak"><span class="flame"></span><div><small>STREAK</small><b id="streak-n">0</b></div></div>
@@ -303,36 +296,6 @@
 
 
 
-  <div id="touch">
-    <div id="t-joy"><div id="t-knob"></div></div>
-    <div class="t-topbar">
-      <button type="button" class="t-top" data-act="pause">PAUSE</button>
-      <button type="button" class="t-top" data-act="scores">SCORES</button>
-      <button type="button" class="t-top" data-act="map">MAP</button>
-      <button type="button" class="t-top" data-act="buy">BUY</button>
-      <button type="button" class="t-top" data-act="view">VIEW</button>
-    </div>
-    <div class="t-btns">
-      <div class="t-col-sec">
-        <button type="button" class="t-btn sm" data-act="use">USE</button>
-        <button type="button" class="t-btn sm" data-act="blink">BLINK</button>
-        <button type="button" class="t-btn sm" data-act="nade">NADE</button>
-        <button type="button" class="t-btn sm" data-act="swap">SWAP</button>
-      </div>
-      <div class="t-col-main">
-        <div class="t-row-top">
-          <button type="button" class="t-btn" data-act="aim">AIM</button>
-          <button type="button" class="t-btn" data-act="reload">RELOAD</button>
-        </div>
-        <div class="t-row-bot">
-          <button type="button" class="t-btn" data-act="crouch">SLIDE</button>
-          <button type="button" class="t-btn fire" data-act="fire">FIRE</button>
-          <button type="button" class="t-btn jump" data-act="jump">JUMP</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="death"><div id="death-by"></div><div id="death-timer"></div></div>
   <div id="panel" class="gpanel" style="display:none"></div>
   <div id="scoreboard">
@@ -340,6 +303,36 @@
       <h2 id="sb-title"></h2>
       <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>K</th><th>D</th><th>Best streak</th><th>Rounds</th><th></th></tr></thead><tbody id="sb-body"></tbody></table>
       <p id="sb-footer"></p>
+    </div>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="t-joy"><div id="t-knob"></div></div>
+  <div class="t-topbar">
+    <button type="button" class="t-top" data-act="pause">PAUSE</button>
+    <button type="button" class="t-top" data-act="scores">SCORES</button>
+    <button type="button" class="t-top" data-act="map">MAP</button>
+    <button type="button" class="t-top" data-act="buy">BUY</button>
+    <button type="button" class="t-top" data-act="view">VIEW</button>
+  </div>
+  <div class="t-btns">
+    <div class="t-col-sec">
+      <button type="button" class="t-btn sm" data-act="use">USE</button>
+      <button type="button" class="t-btn sm" data-act="blink">BLINK</button>
+      <button type="button" class="t-btn sm" data-act="nade">NADE</button>
+      <button type="button" class="t-btn sm" data-act="swap">SWAP</button>
+    </div>
+    <div class="t-col-main">
+      <div class="t-row-top">
+        <button type="button" class="t-btn" data-act="aim">AIM</button>
+        <button type="button" class="t-btn" data-act="reload">RELOAD</button>
+      </div>
+      <div class="t-row-bot">
+        <button type="button" class="t-btn" data-act="crouch">SLIDE</button>
+        <button type="button" class="t-btn fire" data-act="fire">FIRE</button>
+        <button type="button" class="t-btn jump" data-act="jump">JUMP</button>
+      </div>
     </div>
   </div>
 </div>
@@ -365,6 +358,7 @@
           </div>
         </div>
         <p id="bots-readonly" class="mono hint"></p>
+        <button id="pause-touch" class="btn">SIZE AND MOVE BUTTONS</button>
         <button id="quit" class="btn ghost">QUIT TO MENU</button>
       </div>
       <div class="pcol" id="pause-host-col">
@@ -384,6 +378,19 @@
     </div>
   </div>
 </div>
+
+<div id="story" role="dialog" aria-label="Opening story" hidden><canvas id="story-cv"></canvas><p id="story-line" aria-live="polite"></p>
+  <div class="st-end"><h2 class="logo">EMERGE</h2><p>Step out of the box.</p><button type="button" class="go" id="story-go">Play</button></div>
+  <span id="story-sound">Tap for sound</span><button type="button" class="btn sm" id="story-skip">Skip</button></div>
+
+<div id="touch-editor" hidden><div class="te-back"></div><div class="te-card">
+  <div class="te-top"><b>Your buttons</b><button type="button" class="btn sm" id="te-reset">Reset</button><button type="button" class="btn sm te-done" id="te-done">Done</button></div>
+  <p>Drag a button to move it. Pinch or use the slider to size it.</p>
+  <label><span id="te-name">Tap a button</span><input type="range" id="te-one" min="0.6" max="2" step="0.05"></label>
+  <label><span>All buttons</span><input type="range" id="te-all" min="0.7" max="1.4" step="0.05"></label>
+  <label><span>Move stick</span><input type="range" id="te-joy" min="0.7" max="1.6" step="0.05"></label>
+  <label><span>Solid</span><input type="range" id="te-alpha" min="0.3" max="1" step="0.05"></label>
+</div></div>
 
 <div id="rotate-overlay" role="alertdialog" aria-labelledby="rot-title"><div class="rot-card">
   <svg class="rot-phone" viewBox="0 0 120 120" aria-hidden="true"><g class="rp"><rect x="38" y="16" width="44" height="88" rx="9" fill="#18261f"/><rect x="43" y="25" width="34" height="68" rx="3" fill="#8fd0ef"/><path d="M43 76q17-14 34 0v17H43z" fill="#3b8a3e"/><circle cx="66" cy="38" r="5" fill="#ffc629"/></g></svg>

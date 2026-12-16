@@ -4,7 +4,7 @@ const p = await b.newPage(); await p.setViewport({width:1280,height:720});
 const errs=[]; p.on('pageerror', e => errs.push(e.message));
 await p.goto('http://localhost:8123/index.html?test', {waitUntil:'load'});
 await new Promise(r => setTimeout(r, 1500));
-await p.evaluate(() => { document.querySelector('#mode-seg [data-m="plant"]').click(); document.getElementById('rules-btn').click(); });
+await p.evaluate(() => { document.querySelector('#mode-seg [data-m="plant"]').click(); document.getElementById('match-card').click(); });
 await new Promise(r => setTimeout(r, 600));
 await p.screenshot({ path: 'test/shots/menu-rules.png' });
 await p.evaluate(() => { document.body.click(); document.getElementById('lo-btn').click(); });

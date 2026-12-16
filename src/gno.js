@@ -8,6 +8,7 @@ import {
   buildSignedTxBytes,
   encodeMsgCallProto,
 } from './gno-mobile-signer.js';
+import { ONCHAIN_GUN } from './config.js';
 
 export { createGnoMobileClient, buildSignPayloadBytes, buildSignedTxBytes, encodeMsgCallProto };
 
@@ -231,7 +232,7 @@ export async function resolveCallsignOnChain(callsign) {
 }
 
 export async function saveProfileOnChain({ callsign, color, primary, secondary }) {
-  return await callRealm('SetProfile', [callsign, color, primary, secondary]);
+  return await callRealm('SetProfile', [callsign, color, ONCHAIN_GUN[primary] || primary, ONCHAIN_GUN[secondary] || secondary]);
 }
 
 export async function createClanOnChain({ tag, name }) {

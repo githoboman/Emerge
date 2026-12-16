@@ -252,7 +252,7 @@ export function build(world, scene) {
   });
 
   return {
-    group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 },
+    group, padRings, spawns, teamSpawns, flags, afkSpawns, nav, bounds: { minY: -15 }, jets: [[0, 0, 12], [0, 0, -12]],
     // plant & defuse: attackers from the west base, defenders from the east, both sites on the east half
     plant: {
       attack: teamSpawns.A, defend: teamSpawns.B,

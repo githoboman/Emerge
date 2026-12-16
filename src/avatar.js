@@ -1,4 +1,5 @@
 // Animated character: one procedural, direction-aware rig that every member of the cast hangs off.
+import { jetMesh } from './interact.js';
 import * as THREE from 'three';
 import { CHARACTERS, charOf, dress } from './characters.js';
 import { fusePart } from './sculpt.js';
@@ -35,6 +36,7 @@ const GUN = 0.84;
 const HOLD = {
   rifle: { r: [0, -0.09, 0.065], l: [-0.008, -0.055, -0.38] }, sniper: { r: [0, -0.08, 0.1], l: [0, -0.03, -0.36] }, smg: { r: [0, -0.08, 0.03], l: [-0.004, -0.06, -0.31] },
   shotgun: { r: [0, -0.08, 0.115], l: [-0.006, -0.03, -0.38] }, pistol: { r: [0, -0.075, 0.04], l: [-0.03, -0.085, 0.035], z: -0.2 }, hcannon: { r: [0, -0.08, 0.04], l: [-0.034, -0.085, 0.035], z: -0.2 },
+  volt: { r: [0, -0.085, 0.06], l: [-0.006, -0.05, -0.27] }, lmg: { r: [0, -0.09, 0.1], l: [-0.01, -0.06, -0.4] }, rail: { r: [0, -0.08, 0.09], l: [0, -0.045, -0.36] }, firefly: { r: [0, -0.075, 0.04], l: [-0.03, -0.085, 0.035], z: -0.2 },
   knife: { r: [0, 0, 0.02], l: null, z: -0.16 },
 };
 const UPPER = 0.29, LOWER = 0.285, THIGH = 0.41, SHIN = 0.455;
@@ -111,6 +113,12 @@ export class Avatar {
     this.tag = makeNameTag(name, color); this.tag.position.y = 2.35; this.root.add(this.tag);
   }
 
+  // jetpack on the back, only while someone carries one
+  _jet(on) {
+    if (!on && !this.pack) return;
+    if (!this.pack) { this.pack = jetMesh(); this.pack.scale.setScalar(1.15); this.pack.position.set(0, 0.24, 0.31); this.torso.add(this.pack); }
+    this.pack.visible = on;
+  }
   shoot() { this.kick = 1; this.alert = 1.3; }
   melee() { this.meleeT = 0.32; this.alert = 0.8; }
   toss() { this.tossT = 0.36; }
@@ -128,6 +136,7 @@ export class Avatar {
 
   // st: {pos, yaw, pitch, vel, crouched, airborne, sliding, alive, weapon, aim, reload, zip, wave}
   update(dt, st) {
+    this._jet(!!st.jet && st.alive);
     const [LL, LR] = this.legs, [AL, AR] = this.arms, ease = (r) => 1 - Math.exp(-r * dt);
     // ---- death / respawn
     if (!st.alive) {
@@ -254,6 +263,6 @@ export class Avatar {
   dispose(scene) {
     scene.remove(this.root);
     this.tag.material.map.dispose(); this.tag.material.dispose();
-    this.root.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+    this.root.traverse(o => { if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose(); });
   }
 }

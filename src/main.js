@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Game } from './game.js';
 import { initAudio, setVolume, sfx } from './audio.js';
 import { LocalNet, RtcNet } from './net.js';
-import { COLORS, WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT, PUBLIC_URL } from './config.js';
+import { COLORS, WEAPONS, GUNS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT, PUBLIC_URL } from './config.js';
 import { ICONS } from './hud.js';
 import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
@@ -15,7 +15,13 @@ import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fm
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { initGamepad, pollGamepad, padInfo, padActive, padLabels } from './gamepad.js';
 import { createTouchController } from './touch.js';
+import { createTouchLayout } from './touchedit.js';
+import { createPadPage } from './padui.js';
+import { gunPictures } from './viewmodel.js';
 import { initGnoUi } from './gnoui.js';
+import { MAP_ART, MODE_ART, MODE_TAG } from './matchart.js';
+import { fitPages } from './fit.js';
+import { playStory } from './story.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -98,12 +104,12 @@ function paintMenuSwatches() {
 }
 paintMenuSwatches();
 // ---- character picker
-let faces = null, faceJob = 0;
+let faces = null, faceJob = 0, storyOn = false;
 // portraits arrive one by one once the menu is up; a new colour or a match starting cancels the rest
 function drawFaces() {
   const job = ++faceJob; faces = {};
   $('char-grid').innerHTML = CHAR_IDS.map(id => `<button type="button" class="face" role="radio" data-char="${id}" title="${CHARACTERS[id].name}" aria-label="${CHARACTERS[id].name}"><img alt="" hidden></button>`).join('');
-  MenuPreview.portraits(color, (id, url) => { if (job !== faceJob) return; faces[id] = url; const im = document.querySelector(`.face[data-char="${id}"] img`); if (im) { im.src = url; im.hidden = false; } if (id === hero) $('hp-face').src = url; }, () => job === faceJob).catch(e => console.warn('portraits', e));
+  MenuPreview.portraits(color, (id, url) => { if (job !== faceJob) return; faces[id] = url; const im = document.querySelector(`.face[data-char="${id}"] img`); if (im) { im.src = url; im.hidden = false; } if (id === hero) $('hp-face').src = url; }, () => !storyOn && job === faceJob).catch(e => console.warn('portraits', e));
 }
 function paintHero(recolour = false) {
   const C = CHARACTERS[hero];
@@ -136,6 +142,8 @@ paintSeg();
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
+  if (t.dataset.tab === 'armory') drawGuns();
+  fitPages();
 }));
 // ---- map + mode selection
 let selMap = store.get('map', FRESH.map); if (!MAP_LIST.find(m => m.id === selMap)) selMap = FRESH.map;
@@ -144,12 +152,9 @@ const mapsFor = (mode) => MODES[mode].plant ? PLANT_MAPS : MODES[mode].zones ? Z
 const mapOk = (map, mode) => mapsFor(mode).includes(map);
 const whyNot = (mode) => `${MODES[mode].name} needs ${mapsFor(mode).map(id => MAP_LIST.find(m => m.id === id).name).join(' or ')}`;
 if (!mapOk(selMap, selMode)) selMap = mapsFor(selMode)[0];
-for (const id of ['mode-seg', 'pause-mode-seg']) $(id).innerHTML = MODE_LIST.map(m => `<button type="button" data-m="${m}" title="${MODES[m].name}">${MODES[m].short}</button>`).join('');
-const ART = {
-  garden: '<svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="200" height="90" fill="#8fd0ef"/><circle cx="163" cy="20" r="11" fill="#fff3b8"/><path d="M0 62Q50 40 100 58T200 50V90H0z" fill="#5fae4c"/><path d="M0 76Q60 60 120 74T200 70V90H0z" fill="#3b8a3e"/><path d="M47 78l3-26h12l3 26z" fill="#fff1d6"/><path d="M28 54Q30 26 56 26t28 28z" fill="#e8413c"/><circle cx="46" cy="41" r="5" fill="#fff"/><circle cx="65" cy="37" r="4" fill="#fff"/><circle cx="73" cy="48" r="3" fill="#fff"/><path d="M121 80q-6-24-16-32 18 4 22 30 2-22 14-36-4 20-8 38z" fill="#2c7034"/></svg>',
-  desk: '<svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="200" height="90" fill="#2b2f63"/><circle cx="150" cy="22" r="12" fill="#fdf2c4"/><circle cx="145" cy="19" r="11" fill="#2b2f63"/><path d="M20 0h56l22 66H-2z" fill="#ffcf70" opacity=".28"/><rect y="64" width="200" height="26" fill="#b9743f"/><rect x="26" y="50" width="60" height="14" rx="2" fill="#4a9c74"/><rect x="31" y="38" width="50" height="12" rx="2" fill="#e25646"/><path d="M110 64l58-20 5 8-55 18z" fill="#ffc92e"/><path d="M168 44l14-1-9 9z" fill="#f6dcb4"/><g fill="#fff"><circle cx="112" cy="14" r="1.5"/><circle cx="180" cy="40" r="1.5"/><circle cx="126" cy="36" r="1"/></g></svg>',
-};
-$('map-sel').innerHTML = MAP_LIST.map((m) => `<button type="button" class="mapbtn${CLASSIC_MAPS.includes(m.id) ? ' classic' : ''}" data-map="${m.id}">${ART[m.id] || ''}<b>${m.name}</b><small>${CLASSIC_MAPS.includes(m.id) ? 'Classic' : m.size}</small></button>`).join('');
+$('pause-mode-seg').innerHTML = MODE_LIST.map(m => `<button type="button" data-m="${m}" title="${MODES[m].name}">${MODES[m].short}</button>`).join('');
+$('mode-seg').innerHTML = MODE_LIST.map(m => `<button type="button" role="radio" class="modecard" data-m="${m}">${MODE_ART[m]}<b>${MODES[m].name}</b><small>${MODE_TAG[m]}</small></button>`).join('');
+$('map-sel').innerHTML = MAP_LIST.map((m) => `<button type="button" role="radio" class="mapbtn" data-map="${m.id}">${MAP_ART[m.id] || ''}<b>${m.name}</b></button>`).join('');
 $('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let pMap = selMap, pMode = selMode;
@@ -187,9 +192,12 @@ $('pause-rules').addEventListener('click', (e) => {
 function paintSel() {
   document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : whyNot(selMode); });
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
-  document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === selMode));
+  document.querySelectorAll('#mode-seg button').forEach(b => { b.classList.toggle('on', b.dataset.m === selMode); b.setAttribute('aria-checked', String(b.dataset.m === selMode)); });
+  document.querySelectorAll('#map-sel .mapbtn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.map === selMap)));
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
-  $('mode-blurb').innerHTML = `<b>${MODES[selMode].name}</b> ${MODES[selMode].blurb} <i>${MAP_LIST[mi].blurb}</i>`;
+  $('mode-blurb').textContent = MODES[selMode].blurb;
+  $('mc-mode').textContent = MODES[selMode].name; $('mc-map').textContent = MAP_LIST[mi].name; $('mc-art').innerHTML = MAP_ART[selMap] || '';
+  { const r = rulesFor(selMode); $('mc-rules').textContent = `${fmtTime(r.time)} · ${fmtLimit(selMode, r.limit)}`.toLowerCase(); }
   document.querySelectorAll('#pause-map-seg button').forEach(b => b.classList.toggle('on', b.dataset.map === pMap));
   document.querySelectorAll('#pause-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === pMode));
   paintRules($('rules'), selMode, rulesFor(selMode));
@@ -210,7 +218,12 @@ function wirePop(btnId, popId) {
   document.addEventListener('click', () => set(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) set(false); });
 }
-wirePop('rules-btn', 'rules-pop');
+// the match picker: modes, worlds and rules on one screen
+const openPicker = (open) => { $('picker').hidden = !open; $('match-card').setAttribute('aria-expanded', String(open)); if (open && !padActive()) document.querySelector('#mode-seg .on').focus({ preventScroll: true }); else if (!open && !padActive()) $('match-card').focus({ preventScroll: true }); };
+$('match-card').addEventListener('click', () => openPicker(true));
+for (const id of ['picker-x', 'picker-done']) $(id).addEventListener('click', () => openPicker(false));
+$('picker').addEventListener('click', (e) => { if (e.target === $('picker')) openPicker(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('picker').hidden) openPicker(false); });
 $('lo-btn').addEventListener('click', () => {
   const t = document.querySelector('.tab[data-tab="armory"]');
   if (t) t.click();
@@ -235,7 +248,14 @@ $('apply-match').onclick = () => {
 
 preview.mapId = selMap;
 paintSel(); paintHero();
-if (!params.has('nopreview')) preview.start();
+// the opening story: once for a new player (never over an invite link), and again from Settings whenever they like
+function story() {
+  if (storyOn || game) return; storyOn = true; store.set('story', 1); preview.stop();
+  playStory({ hero, color, settings }).catch(() => { $('story').hidden = true; }).then(() => { storyOn = false; drawFaces(); if (!game && !params.has('nopreview')) preview.start(); });
+}
+$('story-again').onclick = story;
+if (params.has('story') || (!params.has('test') && !params.get('room') && !store.get('story', 0) && !matchMedia('(prefers-reduced-motion: reduce)').matches)) story();
+else if (!params.has('nopreview')) preview.start();
 // room codes are case-insensitive: everything is upper-cased and stripped to A–Z / 0–9
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 $('room').value = normRoom(params.get('room'));
@@ -277,7 +297,7 @@ $('invert').checked = settings.invert; $('invert').onchange = () => { settings.i
 let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
-const WTAG = { rifle: 'ALL-ROUND', smg: 'FAST · CLOSE', shotgun: 'CLOSE · 1-PUMP', sniper: 'LONG · 1-TAP HEAD', pistol: 'QUICK', hcannon: 'HEAVY · 1-TAP HEAD' };
+const WTAG = { rifle: 'All-round', smg: 'Fast, up close', shotgun: 'One pump, up close', sniper: 'Long range, scoped', volt: 'Lightning jumps to a second enemy', lmg: '70 rounds, slow feet', rail: 'Beam goes through everyone', pistol: 'Sidearm, quick', hcannon: 'Sidearm, hits hard', firefly: 'Sidearm, full auto' };
 function weaponStats(id) {
   const w = WEAPONS[id];
   const dmg = Math.min(100, Math.round(((w.damage * (w.pellets || 1)) / 120) * 100));
@@ -289,11 +309,16 @@ function weaponStats(id) {
     <div class="w-stat"><span>MAG</span><i><b style="width:${mag}%"></b></i></div>
   </div>`;
 }
+let gunPics = {}, gunJob = 0, gunCol = '';
+function drawGuns() {   // the first time the Armory opens, and again after a colour change
+  if (gunCol === color || params.has('nopics')) return; gunCol = color; const job = ++gunJob;
+  gunPictures(color, GUNS, (id, url) => { gunPics[id] = url; const el = document.querySelector(`#tab-armory [data-w="${id}"]`); if (el) { const old = el.querySelector('svg, img'), im = new Image(); im.alt = ''; im.src = url; old.replaceWith(im); } }, () => job === gunJob && !game);
+}
 function paintLoadout() {
-  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${ICONS[w]}<span>${WEAPONS[w].name.toUpperCase()}</span><small>${WTAG[w]}</small>${weaponStats(w)}</button>`;
+  const tile = (w, slot) => `<button type="button" class="lo-tile${loadout[slot] === w ? ' on' : ''}" data-w="${w}" data-slot="${slot}">${gunPics[w] ? `<img alt="" src="${gunPics[w]}">` : ICONS[w]}<span>${WEAPONS[w].name}</span><small>${WTAG[w]}</small>${weaponStats(w)}</button>`;
   $('lo-primary').innerHTML = PRIMARIES.map(w => tile(w, 'primary')).join('');
   $('lo-secondary').innerHTML = SECONDARIES.map(w => tile(w, 'secondary')).join('');
-  const sum = `${WEAPONS[loadout.primary].name.toUpperCase()} + ${WEAPONS[loadout.secondary].name.toUpperCase()}`;
+  const sum = `${WEAPONS[loadout.primary].name} + ${WEAPONS[loadout.secondary].name}`;
   $('lo-sum').textContent = sum;
   if ($('armory-sum')) $('armory-sum').textContent = sum;
 }
@@ -452,7 +477,8 @@ const padHooks = {
     if (pad && !quiet) toast(`${pad.name} connected`, true); else if (!pad && was) toast(`${was.name} disconnected`, false);
   },
   onActive() { applyKeyLabels(); },
-  onState(b) {   // live button test in Settings
+  onState(b) {   // live button test in Settings and on the Gamepad page
+    padPage.live(b);
     const el = document.getElementById('pad-live'); if (!el || !el.offsetParent) return;
     const names = padLabels((padInfo() || {}).kind), order = ['jump', 'crouch', 'reload', 'primary', 'grenade', 'blink', 'aim', 'fire'];
     const on = order.filter((_, i) => b[i] > 0.4).map(k => names[k]).concat([['SELECT', 8], ['START', 9], ['L3', 10], ['R3', 11], ['↑', 12], ['↓', 13], ['←', 14], ['→', 15]].filter(([, i]) => b[i] > 0.4).map(x => x[0]));
@@ -462,9 +488,11 @@ const padHooks = {
 let toastT = 0;
 function toast(text, good) { const el = $('pad-toast'); el.textContent = text; el.className = good ? 'on good' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => { el.className = ''; }, 3200); }
 function paintPad(pad) {
+  padPage.pad(pad);
   $('pad-chip').hidden = !pad; $('pad-chip').textContent = pad ? pad.name : '';
   $('pad-status').innerHTML = pad ? `<b class="ok">${escHtml(pad.name)}</b><span id="pad-live">press a button to test it</span>` : '<b>None found</b><span>Connect one by USB or Bluetooth, then press any button on it.</span>';
 }
+const padPage = createPadPage({ settings, store, changed: () => applyKeyLabels() });
 initGamepad(padHooks);
 paintPad(null);
 
@@ -504,7 +532,10 @@ function checkTurn() {
   for (const ev of ['resize', 'orientationchange']) window.addEventListener(ev, () => { checkTurn(); setTimeout(checkTurn, 250); });
   if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', checkTurn);
 }
+const touchLay = createTouchLayout({ store, onClose: () => { if (game) touchCtrl.reset(true); } });
+for (const id of ['te-open', 'go-touch', 'pause-touch']) $(id).addEventListener('click', () => touchLay.open());
 const touchCtrl = createTouchController({
+  joySize: () => touchLay.joy(),
   getGame: () => game,
   getSettings: () => settings,
   isTouchMode: () => touchMode,
@@ -605,7 +636,7 @@ document.addEventListener('wheel', (e) => { if (game && document.pointerLockElem
 let binds = loadBinds(store.get('binds', null));
 let keyMap = buildMap(binds);
 let rebinding = null;   // { id, slot } while waiting for a key
-const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'];
+const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
 function paintBinds() {
   $('binds').innerHTML = ACTIONS.map(a => `<div class="bind"><span>${a.label}</span>${[0, 1].map(i => {
     const c = binds[a.id][i], wait = rebinding && rebinding.id === a.id && rebinding.slot === i;
@@ -633,11 +664,21 @@ document.addEventListener('keydown', (e) => {
   const r = rebinding; rebinding = null; setBind(r.id, r.slot, e.code);
 }, true);
 paintBinds();
+// Controls has three pages: keyboard, gamepad, touch
+let ctl = isHandheld() ? 'touch' : 'keys';
+function setCtl(c) {
+  ctl = c; document.querySelectorAll('#ctl-seg button').forEach(b => { b.classList.toggle('on', b.dataset.c === c); b.setAttribute('aria-selected', String(b.dataset.c === c)); });
+  document.querySelectorAll('.ctl-pane').forEach(x => x.classList.toggle('on', x.id === 'ctl-' + c)); fitPages();
+}
+$('ctl-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setCtl(b.dataset.c); });
+$('ctl-reset').onclick = () => { if (ctl === 'keys') $('binds-reset').click(); else if (ctl === 'pad') padPage.reset(); else $('te-reset').click(); };
+$('go-pad').onclick = () => { document.querySelector('.tab[data-tab="controls"]').click(); setCtl('pad'); };
+setCtl(ctl);
 function applyKeyLabels() {
   const labels = {};
   for (const a of ACTIONS) labels[a.id] = binds[a.id] && binds[a.id][0] ? keyName(binds[a.id][0]) : '—';
   const pad = padActive() && padInfo();
-  Object.assign(labels, { aim: 'RMB', fire: 'LMB' }, pad ? padLabels(pad.kind) : touchMode ? { jump: 'JUMP', crouch: 'SLIDE', reload: 'RELOAD', grenade: 'NADE', blink: 'BLINK', use: 'USE', buy: 'BUY', map: 'MAP', scores: 'SCORES', view: 'VIEW', aim: 'AIM', fire: 'FIRE', primary: 'SWAP', sidearm: 'SWAP', knife: 'SWAP' } : {});
+  Object.assign(labels, { aim: 'RMB', fire: 'LMB' }, pad ? padLabels(pad.kind, settings.padMap) : touchMode ? { jump: 'JUMP', crouch: 'SLIDE', reload: 'RELOAD', grenade: 'NADE', blink: 'BLINK', use: 'USE', buy: 'BUY', map: 'MAP', scores: 'SCORES', view: 'VIEW', aim: 'AIM', fire: 'FIRE', primary: 'SWAP', sidearm: 'SWAP', knife: 'SWAP' } : {});
   setPanelKey(labels.buy);
   if (game) game.hud.setKeys(labels);
 }
