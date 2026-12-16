@@ -24,6 +24,8 @@ var (
 	ErrBadStats    = errors.New("emerge_elo: out-of-range match stats")
 	ErrBadWeapon   = errors.New("emerge_elo: invalid weapon loadout")
 	ErrBadColor    = errors.New("emerge_elo: color must be #RRGGBB hex")
+	ErrBadClanTag  = errors.New("emerge_elo: clan tag must be 2-5 uppercase ASCII letters or digits")
+	ErrBadClanName = errors.New("emerge_elo: clan name must be 2-24 ASCII letters, digits, '_', '-', or spaces")
 )
 
 // Standard FIDE/ELO expected score table in permille (0..1000) for diff >= 0 in 100-point steps.
@@ -123,7 +125,7 @@ func RankTier(rating int) string {
 
 func IsValidMap(mapID string) bool {
 	switch mapID {
-	case "maple", "sunstone", "saltworks", "drill":
+	case "garden", "desk", "maple", "sunstone", "saltworks", "drill":
 		return true
 	default:
 		return false
@@ -132,7 +134,7 @@ func IsValidMap(mapID string) bool {
 
 func IsValidMode(mode string) bool {
 	switch mode {
-	case "ffa", "tdm", "ctf", "plant":
+	case "zones", "ffa", "tdm", "ctf", "plant":
 		return true
 	default:
 		return false
@@ -211,6 +213,35 @@ func ValidateMatchStats(mapID, mode string, kills, deaths, bestStreak, score int
 	}
 	if score < 0 || score > MaxScorePerMatch {
 		return ErrBadStats
+	}
+	return nil
+}
+
+func ValidateClanTag(tag string) error {
+	if len(tag) < 2 || len(tag) > 5 {
+		return ErrBadClanTag
+	}
+	for i := 0; i < len(tag); i++ {
+		ch := tag[i]
+		ok := (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')
+		if !ok {
+			return ErrBadClanTag
+		}
+	}
+	return nil
+}
+
+func ValidateClanName(name string) error {
+	trimmed := strings.TrimSpace(name)
+	if trimmed != name || len(name) < 2 || len(name) > 24 {
+		return ErrBadClanName
+	}
+	for i := 0; i < len(name); i++ {
+		ch := name[i]
+		ok := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == ' '
+		if !ok {
+			return ErrBadClanName
+		}
 	}
 	return nil
 }

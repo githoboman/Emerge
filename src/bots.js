@@ -10,12 +10,16 @@ export const DIFFICULTIES = ['easy', 'medium', 'hard', 'legendary'];
 const DIFF = {
   // react: seconds before first shot · err: initial aim error · turn: rad/s · cone: fire when within
   // head: chance to aim for the head · spread: multiplier on weapon spread · pause: gaps between bursts
-  easy:      { snipe: 0.03, react: 0.85, err: 0.16, turn: 2.4, cone: 0.06, head: 0.05, view: 38, strafe: 0.45, nade: 0.03, spread: 3.2, burst: 0.35, pause: 0.7, decay: 1.2 },
-  medium:    { snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.12, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6 },
-  hard:      { snipe: 0.01, react: 0.34, err: 0.06, turn: 5.5, cone: 0.04, head: 0.28, view: 68, strafe: 0.9, nade: 0.12, spread: 1.5, burst: 0.8, pause: 0.25, decay: 2.2 },
-  legendary: { snipe: 0.005, react: 0.2, err: 0.035, turn: 9, cone: 0.035, head: 0.5, view: 85, strafe: 1, nade: 0.2, spread: 1.0, burst: 1.5, pause: 0.12, decay: 3 },
+  // aggro: how readily they close in and chase · cap: how many may shoot at the same human at once
+  easy:      { aggro: 0.2, cap: 1, snipe: 0.03, react: 0.85, err: 0.16, turn: 2.4, cone: 0.06, head: 0.05, view: 38, strafe: 0.45, nade: 0.03, spread: 3.2, burst: 0.35, pause: 0.7, decay: 1.2 },
+  medium:    { aggro: 0.5, cap: 2, snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.12, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6 },
+  hard:      { aggro: 0.75, cap: 3, snipe: 0.01, react: 0.34, err: 0.06, turn: 5.5, cone: 0.04, head: 0.28, view: 68, strafe: 0.9, nade: 0.12, spread: 1.5, burst: 0.8, pause: 0.25, decay: 2.2 },
+  legendary: { aggro: 0.95, cap: 5, snipe: 0.005, react: 0.2, err: 0.035, turn: 9, cone: 0.035, head: 0.5, view: 85, strafe: 1, nade: 0.2, spread: 1.0, burst: 1.5, pause: 0.12, decay: 3 },
 };
 DIFF.normal = DIFF.medium;
+// the distance each gun likes to fight at
+const RANGE = { rifle: 15, smg: 8, shotgun: 4.5, sniper: 30, pistol: 10, hcannon: 14, knife: 1.5 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 
@@ -31,7 +35,10 @@ export class Bot {
     this.jumpHold = 0; this.crouchHold = 0; this.wantJump = false;
     this.headAim = Math.random() < this.d.head;
     this.nextNade = 0;
+    this.temper = (Math.random() - 0.5) * 0.36;      // some are braver than others
+    this.plan = 'hold'; this.planT = 0; this.side = 0; this.push = 0; this.mayFire = true; this.lastFoe = null; this.lookT = 0;
   }
+  get aggro() { return clamp(this.d.aggro + this.temper, 0.05, 1); }
 
   setDifficulty(name) { this.d = DIFF[name] || DIFF.medium; }
 
@@ -84,12 +91,45 @@ export class Bot {
     const path = this.astar(a, b);
     this.path = path ? path.map(i => this.g.map.nav.nodes[i].p) : [];
     if (path) this.path.push([...pos]);
-    this.pi = 0;
+    this.pi = 0; this.cutT = 0;
+  }
+
+  // Paths come off a grid: walk straight to the furthest point that is clear instead of zig-zagging between nodes.
+  _shortcut() {
+    const nav = this.g.map.nav, pos = this.p.ms.pos; if (!nav.walk || !this.p.ms.onGround) return;
+    for (let k = Math.min(this.path.length - 1, this.pi + 5); k > this.pi; k--) {
+      const n = this.path[k]; if (Math.abs(n[1] - pos[1]) > 2.5 || Math.hypot(n[0] - pos[0], n[2] - pos[2]) > 16) continue;
+      const w = nav.walk(pos, n, 1.2); if (w && Math.abs(w.y - n[1]) < 0.4) { this.pi = k; return; }
+    }
+  }
+  // is there room (and floor) a step away in world direction x,z?
+  _clear(x, z, d = 1.3) {
+    const w = this.g.world, q = this.p.ms.pos;
+    if (w.raycast(q[0], q[1] + 0.7, q[2], x, 0, z, d + 0.35)) return false;
+    return !!w.raycast(q[0] + x * d, q[1] + 0.6, q[2] + z * d, 0, -1, 0, 2.4);
+  }
+  // somewhere close by that the enemy can't see
+  _cover(T) {
+    const g = this.g, me = this.p.ms.pos, tp = g.posOf(T), eye = [tp[0], tp[1] + 1.5, tp[2]], nodes = g.map.nav.nodes; let best = null, bs = Infinity;
+    for (let k = 0, n = nodes.length; k < 90; k++) {
+      const q = nodes[Math.floor(Math.random() * n)].p, d = Math.hypot(q[0] - me[0], q[2] - me[2]); if (d > 16 || d < 2 || Math.abs(q[1] - me[1]) > 3) continue;
+      const sc = d - Math.hypot(q[0] - tp[0], q[2] - tp[2]) * 0.4; if (sc >= bs || g.world.lineOfSight(eye, [q[0], q[1] + 1.1, q[2]])) continue;
+      bs = sc; best = q;
+    }
+    return best;
+  }
+  // what to do about the enemy in front of us, rethought every second or so
+  _decide(t, T, dist) {
+    const p = this.p, A = this.aggro, foe = T.hp ?? 100, best = RANGE[p.weapon] || 12, friends = this.g.bots.filter(b => b !== this && b.p.alive && b.p.team && b.p.team === p.team && Math.hypot(b.p.ms.pos[0] - p.ms.pos[0], b.p.ms.pos[2] - p.ms.pos[2]) < 14).length;
+    this.planT = t + 0.9 + Math.random() * 1.1;
+    const nerve = A + (p.hp - foe) / 140 + friends * 0.08 - (t < p.reloadUntil ? 0.35 : 0);
+    if (nerve < 0.12 + Math.random() * 0.2 && !this.urgent) { const c = this._cover(T); if (c) { this.plan = 'back'; this.planT = t + 2.6; this.goTo(c); return; } }
+    this.plan = dist > best * 1.25 && nerve > 0.35 + Math.random() * 0.5 ? 'push' : 'hold';
   }
 
   wander() {
     const enemies = [...this.g.players.values()].filter(o => o !== this.p && o.alive && !o.afk && this.g.isEnemy(this.p, o));
-    if (enemies.length && Math.random() < 0.55) {
+    if (enemies.length && Math.random() < 0.25 + this.aggro * 0.6) {
       const e = enemies[Math.floor(Math.random() * enemies.length)];
       const ep = this.g.posOf(e);
       this.goTo([ep[0], ep[1], ep[2]]);
@@ -190,16 +230,20 @@ export class Bot {
       if (score < bestD) { bestD = score; best = o; }
     }
     if (best && best !== this.target) {
-      this.reactUntil = t + this.d.react * (0.7 + Math.random() * 0.6);
+      const again = best === this.lastFoe && t - this.lastSeenT < 2.5;      // only just lost sight of them: still ready
+      this.reactUntil = t + this.d.react * (0.7 + Math.random() * 0.6) * (again ? 0.35 : 1); this.planT = 0;
       this.err = [(Math.random() - 0.5) * this.d.err * 6, (Math.random() - 0.5) * this.d.err * 4];
       this.headAim = Math.random() < this.d.head;
     }
     this.target = best;
     if (best) {
       const bp = this.g.posOf(best);
-      this.lastSeen = [...bp]; this.lastSeenT = t;
-      const dist = bestD;
-      if (!this.urgent && dist > 22 && (!this.path.length || this.pi >= this.path.length || Math.random() < 0.1)) this.goTo(bp);
+      this.lastSeen = [...bp]; this.lastSeenT = t; this.lastFoe = best;
+      const dist = bestD, idle = !this.path.length || this.pi >= this.path.length;
+      if (t > this.planT) this._decide(t, best, dist);
+      if (this.plan === 'push' && !this.urgent && dist > 9 && (idle || t > (this.chaseT || 0))) { this.chaseT = t + 1.2; this.goTo(bp); }
+      // a crowd takes turns: the rest keep moving instead of all firing at one player
+      this.mayFire = best.isBot || this.g.bots.some(b => b.p === best) || dist < 6 || this.g.bots.filter(b => b !== this && b.target === best && b.p.alive && t - (b.shotT ?? -9) < 0.7).length < this.d.cap;
       // grenade
       if (this.p.nades > 0 && t > this.nextNade && dist > 9 && dist < 26 && Math.random() < this.d.nade) {
         this.nextNade = t + 6;
@@ -209,13 +253,15 @@ export class Bot {
     }
     const obj = this.objective();
     this.urgent = !!(obj && obj.urgent);
+    if (best && this.plan === 'back') return;
     if (obj && (!best || obj.urgent)) {
       const end = this.path.length ? this.path[this.path.length - 1] : null;
       const moved = !end || Math.hypot(end[0] - obj.pos[0], end[2] - obj.pos[2]) > 4;
       const done = !this.path.length || this.pi >= this.path.length;
       if ((moved && !obj.idle) || (done && (!obj.idle || t > this.objT))) { this.goTo(obj.pos); this.objT = t + 3 + Math.random() * 4; }
-    } else if (!best && this.lastSeen && t - this.lastSeenT < 5) {
-      if (!this.path.length || this.pi >= this.path.length) this.goTo(this.lastSeen);
+    } else if (!best && this.lastSeen && t - this.lastSeenT < 2 + this.aggro * 5) {
+      // lost them: the bold go and look, the careful watch the corner for a moment
+      if (this.hunt !== this.lastSeenT) { this.hunt = this.lastSeenT; this.bold = Math.random() < 0.25 + this.aggro; if (this.bold && this.plan !== 'back') this.goTo(this.lastSeen); }
     } else if (!best && (!this.path.length || this.pi >= this.path.length)) {
       this.wander();
     }
@@ -228,6 +274,7 @@ export class Bot {
     let moveYaw = p.yaw, fwd = 0, right = 0;
 
     // follow path
+    if (this.path.length && (this.cutT -= dt) <= 0) { this.cutT = 0.22 + Math.random() * 0.1; this._shortcut(); }
     let wp = null;
     while (this.pi < this.path.length) {
       const n = this.path[this.pi];
@@ -240,10 +287,16 @@ export class Bot {
     const frozen = !!(g.plant && g.plant.frozen);
     if (frozen) { wp = null; fwd = 0; }
     let desiredYaw = wp ? moveYaw : p.yaw, desiredPitch = 0;
+    if (!this.target && this.lastSeen && g.time - this.lastSeenT < 1.6) desiredYaw = Math.atan2(-(this.lastSeen[0] - ms.pos[0]), -(this.lastSeen[2] - ms.pos[2]));      // keep the gun on the corner they went round
+    else if (!this.target && !wp) {      // holding a spot: look around
+      if ((this.lookT -= dt) <= 0) { this.lookT = 1.4 + Math.random() * 2.2; this.look = p.yaw + (Math.random() - 0.5) * 2.4; }
+      desiredYaw = this.look ?? p.yaw;
+    }
     if (this.alertYaw !== undefined && !this.target) { desiredYaw = this.alertYaw; if (Math.abs(angDiff(p.yaw, this.alertYaw)) < 0.1) this.alertYaw = undefined; }
 
     const T = this.target && this.target.alive ? this.target : null;
     if (T) {
+      p.botAim = g.time + 0.8;
       const eye = g.eyeOf(p), tp = g.posOf(T);
       const th = g.crouchOf(T) ? 1.15 : 1.8;
       const aimY = tp[1] + (this.headAim ? th - 0.2 : th * 0.62);
@@ -254,14 +307,26 @@ export class Bot {
       // error decays while tracking
       this.err[0] *= Math.exp(-dt * this.d.decay); this.err[1] *= Math.exp(-dt * this.d.decay);
       // combat movement
-      this.strafeT -= dt;
-      if (this.strafeT <= 0) { this.strafe = Math.random() < 0.5 ? -1 : 1; this.strafeT = 0.4 + Math.random() * 0.9; if (Math.random() < 0.18 * this.d.strafe) this.wantJump = true; }
-      const dist = Math.hypot(dx, dy, dz);
-      if ((dist < 22 || !wp) && !(this.urgent && wp)) {
-        moveYaw = Math.atan2(-dx, -dz);
-        fwd = p.weapon === 'shotgun' ? (dist > 6 ? 1 : 0) : dist > 12 ? 0.6 : dist < 5 ? -0.6 : 0;
-        right = this.strafe * this.d.strafe;
-        if (Math.random() < 0.003 * this.d.strafe && ms.onGround) this.crouchHold = 0.5; // slide
+      const dist = Math.hypot(dx, dy, dz), back = this.plan === 'back' && wp;
+      if (!back && !(this.urgent && wp) && !(this.plan === 'push' && wp && dist > 9)) {
+        const yawT = Math.atan2(-dx, -dz), f = [-Math.sin(yawT), -Math.cos(yawT)], rt = [Math.cos(yawT), -Math.sin(yawT)], best = RANGE[p.weapon] || 12, stride = this.d.strafe;
+        this.strafeT -= dt;
+        if (this.strafeT <= 0) {
+          this.strafe = this.strafe > 0 ? -1 : 1; if (Math.random() < 0.25) this.strafe = -this.strafe;
+          this.strafeT = 0.55 + Math.random() * 1.1; if (Math.random() < 0.1 * stride) this.wantJump = true;
+          if (Math.random() < 0.12 * stride && ms.onGround && Math.hypot(ms.vel[0], ms.vel[2]) > 5.5) this.crouchHold = 0.5;      // slide
+        }
+        // look where we are stepping: turn round at walls and ledges instead of scraping along them
+        if ((this.feelT = (this.feelT || 0) - dt) <= 0) {
+          this.feelT = 0.1;
+          if (!this._clear(rt[0] * this.strafe, rt[1] * this.strafe)) { this.strafe = -this.strafe; this.strafeT = 0.5 + Math.random() * 0.6; this.boxed = !this._clear(rt[0] * this.strafe, rt[1] * this.strafe); } else this.boxed = false;
+          let want = clamp((dist - best) / 5, -0.8, this.plan === 'push' ? 1 : 0.5); if (Math.abs(want) < 0.22) want = 0;
+          if (want && !this._clear(f[0] * Math.sign(want), f[1] * Math.sign(want))) want = 0;
+          this.wantFwd = want;
+        }
+        moveYaw = yawT;
+        const e = Math.min(1, dt * 9); this.side += ((this.boxed ? 0 : this.strafe * stride) - this.side) * e; this.push += ((this.wantFwd || 0) - this.push) * e;
+        fwd = this.push; right = this.side;
       }
       // weapon logic
       const lo = g.loadoutOf(p), prim = lo.primary, sec = lo.secondary;
@@ -278,11 +343,11 @@ export class Bot {
       else { this.burstT += dt; if (this.burstT > this.d.burst * (0.6 + Math.random() * 0.8)) { this.burstT = 0; this.pauseT = this.d.pause * (0.6 + Math.random() * 0.8); } }
       if (dist < 2.1 && g.match.phase === 'play' && g.time > this.reactUntil) {
         g.melee(p, Math.atan2(-dx, -dz), Math.atan2(dy, dh));
-      } else if (g.time > this.reactUntil && this.pauseT <= 0 && yawErr < cone && pitchErr < cone && g.match.phase === 'play' && g.canShoot(p)) {
+      } else if (g.time > this.reactUntil && this.mayFire && this.pauseT <= 0 && yawErr < cone && pitchErr < cone && g.match.phase === 'play' && g.canShoot(p)) {
         const W = WEAPONS[p.weapon];
         const settled = !W.scope || (g.time > this.reactUntil + 0.35 && yawErr < cone * 0.5);
         if ((W.auto || Math.random() < 0.3) && settled) {
-          const eyeNow = g.eyeOf(p);
+          const eyeNow = g.eyeOf(p); this.shotT = g.time;
           if (W.scope) { p.spreadAdd = this.d.snipe; g.fire(p, p.yaw, p.pitch, 1, eyeNow); p.spreadAdd = 0; }
           else { p.spreadMul = this.d.spread; g.fire(p, p.yaw, p.pitch, 0.2, eyeNow); p.spreadMul = 1; }
           p.pitch += W.recoilPitch * 0.5;
@@ -319,7 +384,7 @@ export class Bot {
     }
     if (this.unstickT > 0) { this.unstickT -= dt; right = this.unstickDir; fwd = -0.4; }
     // occasional bunny hop when running a long path
-    if (!T && wp && ms.onGround && Math.random() < 0.004) this.wantJump = true;
+    if (!T && wp && this.path.length - this.pi > 3 && ms.onGround && Math.random() < 0.0009) this.wantJump = true;
 
     if (this.wantJump) { this.jumpHold = 0.12; this.wantJump = false; }
     if (this.jumpHold > 0) { this.jumpHold -= dt; inp.jump = true; }

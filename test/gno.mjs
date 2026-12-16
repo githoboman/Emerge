@@ -21,6 +21,20 @@ await new Promise(r => setTimeout(r, 400));
 await p.click('#gp-swatches .sw.locked');
 const m = await p.evaluate(() => document.getElementById('gno-msg').textContent);
 check('locked-skin-message', /Locked/i.test(m), m);
+// live v2 daily bounty banner & clans tab
+await p.waitForFunction(() => /Daily Bounty:/.test(document.getElementById('gno-bounty-banner')?.textContent || ''), { timeout: 15000 }).catch(() => { });
+const bountyTxt = await p.evaluate(() => document.getElementById('gno-bounty-banner')?.textContent || '');
+check('daily-bounty-banner', /Daily Bounty:/.test(bountyTxt) && /\+\d+\s*ELO|Done/.test(bountyTxt), bountyTxt.slice(0, 100));
+await p.click('.gno-subtab[data-gsub="clans"]');
+await new Promise(r => setTimeout(r, 400));
+const clansTxt = await p.evaluate(() => document.getElementById('clans-body')?.textContent || '');
+check('clans-board-loaded', /EMRG|Emerge Vanguard/.test(clansTxt), clansTxt.slice(0, 100));
+// new map & mode filters exist in leaderboard
+const hasNewFilters = await p.evaluate(() => {
+  const opts = [...document.querySelectorAll('#lb-filter option')].map(o => o.value);
+  return opts.includes('map:garden') && opts.includes('map:desk') && opts.includes('mode:zones');
+});
+check('new-maps-mode-filters', hasNewFilters, String(hasNewFilters));
 // game modes remain: solo vs bots still starts
 await p.evaluate(() => window.__start('offline'));
 await new Promise(r => setTimeout(r, 800));

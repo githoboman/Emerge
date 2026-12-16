@@ -105,3 +105,53 @@ func TestWagerRoomCreationAndJoining(cur realm, t *testing.T) {
 	wRefunded := GetWagerRoomsJSON("SOLO77")
 	uassert.True(t, strings.Contains(wRefunded, `"status":"REFUNDED"`))
 }
+
+func TestClansDailyBountiesAndNewMaps(cur realm, t *testing.T) {
+	pCara := testutils.TestAddress("cara")
+	testing.SetRealm(testing.NewUserRealm(pCara))
+	SetProfile(cross(cur), "GardenHop", "#7bdb6a", "smg", "pistol")
+
+	// Create clan [TOYS] and verify cross-realm clan & reputation helpers
+	CreateClan(cross(cur), "toys", "Toybox Raiders")
+	uassert.Equal(t, "TOYS", GetClanOf(pCara))
+	uassert.Equal(t, 1, ClanCount())
+
+	// Duplicate clan tag is rejected
+	testing.SetRealm(testing.NewUserRealm(pBob))
+	uassert.AbortsWithMessage(t, cur, ErrClanTaken.Error(), func() {
+		CreateClan(cross(cur), "TOYS", "Copycats")
+	})
+
+	// Bob joins [TOYS]
+	JoinClan(cross(cur), "toys")
+	uassert.Equal(t, "TOYS", GetClanOf(pBob))
+	clansJSON := GetClansJSON()
+	uassert.True(t, strings.Contains(clansJSON, `"tag":"TOYS"`))
+	uassert.True(t, strings.Contains(clansJSON, `"members":2`))
+
+	// Record a match on new map "garden" + new mode "zones" (Takeover) with stats that satisfy any rotating daily bounty
+	testing.SetRealm(testing.NewUserRealm(pCara))
+	res := RecordMatch(cross(cur), "garden", "zones", 12, 2, 5, 1800, true, "GARDEN1")
+	uassert.True(t, strings.Contains(res, `"tactician"`))
+	uassert.True(t, HasTrophy(pCara, "tactician"))
+	uassert.True(t, len(GetPlayerTier(pCara)) >= 4)
+
+	// Record a second match on "desk" + "ffa" to ensure both new maps and all bounty branches work
+	res2 := RecordMatch(cross(cur), "desk", "ffa", 10, 1, 4, 1500, true, "DESK1")
+	uassert.True(t, strings.Contains(res2, `"match_id":`))
+	uassert.True(t, GetBountyStreak(pCara) >= 1)
+
+	bountyJSON := GetDailyBountyJSON(pCara.String())
+	uassert.True(t, strings.Contains(bountyJSON, `"completed":true`))
+
+	// Verify new gnoweb routes
+	uassert.True(t, strings.Contains(Render("clans"), "Toybox Raiders"))
+	uassert.True(t, strings.Contains(Render("bounty"), "Daily Arena Bounty"))
+	uassert.True(t, strings.Contains(Render("map/garden"), "GardenHop"))
+	uassert.True(t, strings.Contains(Render("mode/zones"), "GardenHop"))
+
+	// Bob leaves clan
+	testing.SetRealm(testing.NewUserRealm(pBob))
+	LeaveClan(cross(cur))
+	uassert.Equal(t, "", GetClanOf(pBob))
+}

@@ -44,6 +44,12 @@ func GetOverviewJSON(filter string) string {
 	b.WriteString(strconv.FormatInt(TrophySupply(), 10))
 	b.WriteString(`,"wagered_ugnot":`)
 	b.WriteString(strconv.FormatInt(TotalWageredUgnot(), 10))
+	b.WriteString(`,"clans_count":`)
+	b.WriteString(strconv.Itoa(ClanCount()))
+	b.WriteString(`,"daily_bounty":`)
+	b.WriteString(GetDailyBountyJSON(""))
+	b.WriteString(`,"clans":`)
+	b.WriteString(GetClansJSON())
 	b.WriteString(`,"leaderboard":`)
 	b.WriteString(GetLeaderboardJSON(filter))
 	b.WriteString(`,"recent_matches":`)
@@ -60,7 +66,7 @@ func GetOverviewJSON(filter string) string {
 func GetProfileJSON(addrStr string) string {
 	v := players.Get(strings.TrimSpace(addrStr))
 	if v == nil {
-		return `{"exists":false,"rating":1000,"tier":"SILVER","badges":[],"skins":[]}`
+		return `{"exists":false,"rating":1000,"tier":"SILVER","clan":"","bounties_done":0,"bounty_streak":0,"badges":[],"skins":[],"daily_bounty":` + GetDailyBountyJSON("") + `}`
 	}
 	p := v.(*PlayerProfile)
 	var b strings.Builder
@@ -94,6 +100,14 @@ func GetProfileJSON(addrStr string) string {
 	b.WriteString(strconv.Itoa(p.BestStreak))
 	b.WriteString(`,"total_score":`)
 	b.WriteString(strconv.Itoa(p.TotalScore))
+	b.WriteString(`,"clan":`)
+	b.WriteString(jsonQuote(p.ClanTag))
+	b.WriteString(`,"bounties_done":`)
+	b.WriteString(strconv.Itoa(p.BountiesDone))
+	b.WriteString(`,"bounty_streak":`)
+	b.WriteString(strconv.Itoa(p.BountyStreak))
+	b.WriteString(`,"daily_bounty":`)
+	b.WriteString(GetDailyBountyJSON(p.Addr.String()))
 	b.WriteString(`,"badges":[`)
 	for i, k := range p.Badges {
 		if i > 0 {
@@ -138,6 +152,8 @@ func GetLeaderboardJSON(filter string) string {
 		b.WriteString(jsonQuote(p.Addr.String()))
 		b.WriteString(`,"callsign":`)
 		b.WriteString(jsonQuote(p.Callsign))
+		b.WriteString(`,"clan":`)
+		b.WriteString(jsonQuote(p.ClanTag))
 		b.WriteString(`,"color":`)
 		b.WriteString(jsonQuote(p.Color))
 		b.WriteString(`,"verified":`)

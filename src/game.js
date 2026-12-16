@@ -1353,14 +1353,40 @@ export class Game {
     p.rc = !!b.c; p.rg = !!b.g; p.rs = !!b.s; p.rz = !!b.z; p.rvel = b.v;
   }
 
+  // Thumbs need a hand: near an enemy the look slows down, and the view follows them a little while you are
+  // steering or firing. Never used with a mouse, never through walls, and it does not touch where shots go.
+  _assist(inp, sens, dt) {
+    const L = this.local, c = this.camera.position, W = WEAPONS[L.weapon]; if (W.melee || this.paused) { this.aid = null; return; }
+    let best = null, bd = 1;
+    for (const o of this.players.values()) {
+      if (o === L || !o.alive || o.afk || !this.isEnemy(L, o)) continue;
+      const q = this.posOf(o), h = this.crouchOf(o) ? 0.75 : 1.15, x = q[0] - c.x, y = q[1] + h - c.y, z = q[2] - c.z, flat = Math.hypot(x, z), d = Math.hypot(flat, y); if (d > 60 || d < 1.5) continue;
+      let dy = Math.atan2(-x, -z) - this.view.yaw - this.view.recoilYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = Math.atan2(y, flat) - this.view.pitch - this.view.recoil;
+      const r = 0.05 + 1.1 / d, k = Math.hypot(dy, dp) / r;      // the helped area is about a body wide either side
+      if (k < bd && this.world.lineOfSight([c.x, c.y, c.z], [q[0], q[1] + h, q[2]])) { bd = k; best = { id: o.id, dy, dp, yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, flat) }; }
+    }
+    const was = this.aid; this.aid = best; if (!best) return;
+    const near = 1 - bd, slow = 1 - 0.5 * near, busy = inp.mouseL || inp.mouseR || Math.abs(inp.dx) + Math.abs(inp.dy) > 0.5;
+    inp.dx *= slow; inp.dy *= slow;
+    if (!busy) return;
+    if (was && was.id === best.id) {      // follow their motion
+      let my = best.yaw - was.yaw; my = Math.atan2(Math.sin(my), Math.cos(my)); const cap = dt * 1.2;
+      inp.dx -= Math.max(-cap, Math.min(cap, my * 0.45)) / sens; inp.dy -= Math.max(-cap, Math.min(cap, (best.pitch - was.pitch) * 0.3)) / sens * (this.settings.invert ? -1 : 1);
+    }
+    const pull = dt * (this.view.ads > 0.5 ? 2.2 : 1.3) * near;
+    inp.dx -= best.dy * pull / sens; inp.dy -= best.dp * pull * 0.6 / sens * (this.settings.invert ? -1 : 1);
+  }
+
   // ---------------------------------------------------------------- main update
   update(dtRaw) {
     const dt = Math.min(dtRaw, 0.1);
     this.time += dt;
     const inp = this.input;
     const L = this.local;
-    const sens = (this.settings.sens || 1) * 0.0022 * (this.view.ads > 0.5 ? WEAPONS[L.weapon].adsFov * 0.85 : 1);
+    const zoom = 1 + (WEAPONS[L.weapon].adsFov * 0.85 - 1) * this.view.ads;      // eases with the zoom instead of jumping halfway in
+    const sens = (inp.direct ? 1 : this.settings.sens || 1) * 0.0022 * zoom; // touch and controllers have their own speed setting
     const inputActive = !this.paused && (document.pointerLockElement != null || this.cursorFree || this.altInput) || this.forceInput;
+    if (inputActive && L.alive && inp.direct && this.settings.assist !== false) this._assist(inp, sens, dt);
     if (inputActive && L.alive) {
       this.view.yaw -= inp.dx * sens;
       this.view.pitch -= inp.dy * sens * (this.settings.invert ? -1 : 1);
@@ -1552,7 +1578,7 @@ export class Game {
       const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; p.avatar.setDetail(ql !== 'low' && d < (ql === 'high' ? 13 : 8) ? 2 : d < (ql === 'low' ? 5 : 14) ? 1 : 0); }
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil });
+      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
     }
 
     this._updateCamera(dt, mdx, mdy);
@@ -1777,6 +1803,18 @@ export class Game {
     if (this.minimap) this.minimap.toggle(false);
     if (this.net) this.net.leave();
     this.toys.dispose();
-    this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    // Hand every mesh and picture back to the graphics card, or a phone runs out after a few matches. Compiled
+    // shaders are kept so the next match starts quickly; anything shared uploads itself again when it is next drawn.
+    const drop = (o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
+      for (const m of o.material ? [].concat(o.material, o.customDepthMaterial || []) : []) {
+        for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose();
+        if (m.uniforms) for (const k in m.uniforms) if (m.uniforms[k].value?.isTexture) m.uniforms[k].value.dispose();
+      }
+      if (o.isLight && o.shadow?.map) { o.shadow.map.dispose(); o.shadow.map = null; }
+    };
+    this.scene.traverse(drop); this.vm.scene.traverse(drop);
+    for (const p of this.players.values()) if (p.avatar && !p.avatar.root.parent) p.avatar.root.traverse(drop);
   }
 }

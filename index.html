@@ -113,87 +113,111 @@
     </div>
 
     <div class="tab-body card subview gno-shell" id="tab-gno">
-      <div class="gno-overview mono" id="gno-overview">ONYX-1 REALM · LOADING LIVE STATS…</div>
+      <div class="gno-overview" id="gno-overview">Onyx-1 realm · Loading live stats…</div>
+      <div class="gno-bounty" id="gno-bounty-banner"><b>Daily Arena Bounty</b><span>Loading today&#39;s on-chain objective…</span></div>
       <div class="gno-subbar">
-        <button type="button" class="gno-subtab on" data-gsub="wallet">WALLET</button>
-        <button type="button" class="gno-subtab" data-gsub="profile">PROFILE</button>
-        <button type="button" class="gno-subtab" data-gsub="board">LEADERBOARD</button>
-        <button type="button" class="gno-subtab" data-gsub="trophies">TROPHIES</button>
-        <button type="button" class="gno-subtab" data-gsub="wagers">WAGERS</button>
+        <button type="button" class="gno-subtab on" data-gsub="wallet">Wallet</button>
+        <button type="button" class="gno-subtab" data-gsub="profile">Profile</button>
+        <button type="button" class="gno-subtab" data-gsub="clans">Clans</button>
+        <button type="button" class="gno-subtab" data-gsub="board">Leaderboard</button>
+        <button type="button" class="gno-subtab" data-gsub="trophies">Trophies</button>
+        <button type="button" class="gno-subtab" data-gsub="wagers">Wagers</button>
       </div>
-      <p id="gno-msg" class="mono hint gno-toast"></p>
+      <p id="gno-msg" class="hint gno-toast"></p>
 
       <div class="gno-pane on" id="gsub-wallet">
         <div class="gno-box">
-          <div class="mono lbl">AUTO GUEST WALLET · NO EXTENSION REQUIRED ON MOBILE APK</div>
+          <div class="lbl">Auto Guest Wallet · No extension required on mobile APK</div>
           <div id="gw-status" class="mono gno-statbox">Initializing local player wallet…</div>
-          <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">GUEST WALLET</button><button type="button" class="btn sm" id="gw-adena">ADENA</button><button type="button" class="btn sm ghost" id="gw-off">DISCONNECT</button></div>
-          <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">COPY ADDRESS</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">FAUCET ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">REFRESH</button><button type="button" class="btn sm ghost" id="gw-seed-btn">SEED PHRASE</button></div>
+          <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">Guest Wallet</button><button type="button" class="btn sm" id="gw-adena">Adena</button><button type="button" class="btn sm ghost" id="gw-off">Disconnect</button></div>
+          <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">Copy address</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">Faucet ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">Refresh</button><button type="button" class="btn sm ghost" id="gw-seed-btn">Seed phrase</button></div>
           <div id="gw-seed-box" class="gno-seed" hidden>
-            <input id="gw-seed-in" placeholder="Paste 12/24-word mnemonic to import, or copy yours" autocomplete="off" spellcheck="false">
-            <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-seed-import">IMPORT SEED</button><button type="button" class="btn sm ghost" id="gw-seed-show">REVEAL CURRENT SEED</button></div>
+            <input id="gw-seed-in" placeholder="Paste 12/24-word mnemonic to import, or reveal yours" autocomplete="off" spellcheck="false">
+            <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-seed-import">Import seed</button><button type="button" class="btn sm ghost" id="gw-seed-show">Reveal current seed</button></div>
           </div>
-          <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>AUTO-SUBMIT FINISHED MATCHES (QUEUES IF UNFUNDED)</span></label></div>
-          <button type="button" class="btn sm go-gno" id="gw-sync" hidden>SYNC QUEUED MATCHES ON-CHAIN</button>
+          <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>Auto-submit finished matches (queues if unfunded)</span></label></div>
+          <button type="button" class="btn sm go-gno" id="gw-sync" hidden>Sync queued matches on-chain</button>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-profile">
         <div class="gno-box">
-          <div class="mono lbl">ON-CHAIN CALLSIGN, SKIN &amp; DEFAULT LOADOUT</div>
-          <input id="gp-callsign" maxlength="16" placeholder="CHOOSE CALLSIGN" autocomplete="off" spellcheck="false">
-          <div class="gno-row"><select id="gp-primary"><option value="rifle">VX-9 RIFLE</option><option value="smg">HORNET SMG</option><option value="shotgun">BREACHER-8</option><option value="sniper">LR-7 LONGBOLT</option></select><select id="gp-secondary"><option value="pistol">K-12 SIDEARM</option><option value="hcannon">HAMMER .50</option></select></div>
-          <span class="mono lbl" style="margin-top:4px">SKIN COLOUR (6 TROPHY SKINS UNLOCK VIA ACHIEVEMENTS)</span>
+          <div class="lbl">On-chain callsign, colour &amp; default loadout</div>
+          <input id="gp-callsign" maxlength="16" placeholder="Choose callsign (2–16 chars)" autocomplete="off" spellcheck="false">
+          <div class="gno-row"><select id="gp-primary"><option value="rifle">VX-9 Rifle</option><option value="smg">Hornet SMG</option><option value="shotgun">Breacher-8</option><option value="sniper">LR-7 Longbolt</option></select><select id="gp-secondary"><option value="pistol">K-12 Sidearm</option><option value="hcannon">Hammer .50</option></select></div>
+          <span class="lbl" style="margin-top:4px">Skin colour (6 trophy skins unlock via achievements)</span>
           <div id="gp-swatches" class="gp-swatches"></div>
-          <button type="button" class="btn sm go-gno" id="gp-save">SAVE PROFILE ON-CHAIN</button>
+          <button type="button" class="btn sm go-gno" id="gp-save">Save profile on-chain</button>
           <div class="gno-lookup">
-            <span class="mono lbl">CALLSIGN REGISTRY LOOKUP</span>
-            <div class="gno-row"><input id="gp-lookup-in" maxlength="16" placeholder="SEARCH CALLSIGN (E.G. Vault12)" autocomplete="off" spellcheck="false"><button type="button" class="btn sm ghost" id="gp-lookup-btn" style="flex:0 0 auto">LOOKUP</button></div>
+            <span class="lbl">Callsign registry lookup</span>
+            <div class="gno-row"><input id="gp-lookup-in" maxlength="16" placeholder="Search callsign (e.g. Vault12)" autocomplete="off" spellcheck="false"><button type="button" class="btn sm ghost" id="gp-lookup-btn" style="flex:0 0 auto">Lookup</button></div>
             <div id="gp-lookup-out" class="mono hint" style="margin:0"></div>
           </div>
+        </div>
+      </div>
+
+      <div class="gno-pane" id="gsub-clans">
+        <div class="gno-box">
+          <div class="lbl">On-chain Clans &amp; Squad Leaderboard ([TAG])</div>
+          <div id="gc-status" class="mono gno-statbox">Not in a clan yet. Create or join a 2–5 letter squad tag below!</div>
+          <div class="gno-row">
+            <input id="gc-tag" maxlength="5" placeholder="Tag (e.g. EMRG)" autocomplete="off" spellcheck="false" style="flex:0.65;text-transform:uppercase">
+            <input id="gc-name" maxlength="24" placeholder="Clan name (e.g. Toybox Raiders)" autocomplete="off" spellcheck="false" style="flex:1.4">
+            <button type="button" class="btn sm go-gno" id="gc-create" style="flex:0 0 auto">Create clan</button>
+          </div>
+          <div class="gno-row">
+            <input id="gc-join-tag" maxlength="5" placeholder="Join by tag (e.g. EMRG)" autocomplete="off" spellcheck="false" style="flex:1;text-transform:uppercase">
+            <button type="button" class="btn sm" id="gc-join" style="flex:0 0 auto">Join</button>
+            <button type="button" class="btn sm ghost" id="gc-leave" style="flex:0 0 auto">Leave clan</button>
+          </div>
+          <span class="lbl" style="margin-top:2px">Top Clans (combined member ELO)</span>
+          <div id="clans-body" class="lb-body">Loading…</div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-board">
         <div class="gno-box">
           <div class="gno-pane-head">
-            <select id="lb-filter" style="width:auto;min-width:170px;padding:6px 10px;font-size:11.5px">
-              <option value="">GLOBAL TOP 20</option>
-              <option value="map:maple">MAP · MAPLE COURT</option>
-              <option value="map:sunstone">MAP · SUNSTONE</option>
-              <option value="map:drill">MAP · DRILL HALL</option>
-              <option value="map:saltworks">MAP · SALTWORKS</option>
-              <option value="mode:ffa">MODE · FFA</option>
-              <option value="mode:tdm">MODE · TDM</option>
-              <option value="mode:ctf">MODE · CTF</option>
-              <option value="mode:plant">MODE · PLANT</option>
+            <select id="lb-filter" style="width:auto;min-width:190px;padding:7px 10px;font-size:13px">
+              <option value="">Global Top 20</option>
+              <option value="mode:zones">Mode · Takeover</option>
+              <option value="mode:ffa">Mode · Free For All</option>
+              <option value="mode:tdm">Mode · Team Deathmatch</option>
+              <option value="mode:ctf">Mode · Capture the Flag</option>
+              <option value="mode:plant">Mode · Plant &amp; Defuse</option>
+              <option value="map:garden">Arena · Garden</option>
+              <option value="map:desk">Arena · Desk</option>
+              <option value="map:maple">Arena · Maple Court</option>
+              <option value="map:sunstone">Arena · Sunstone</option>
+              <option value="map:drill">Arena · Drill Hall</option>
+              <option value="map:saltworks">Arena · Saltworks</option>
             </select>
-            <div class="gno-row"><button type="button" class="mini" id="lb-reload">RELOAD</button><a class="mini" id="lb-web" target="_blank" rel="noopener">GNOWEB ↗</a></div>
+            <div class="gno-row"><button type="button" class="mini" id="lb-reload">Reload</button><a class="mini" id="lb-web" target="_blank" rel="noopener">gnoweb ↗</a></div>
           </div>
-          <div id="lb-body" class="lb-body mono">Loading…</div>
-          <span class="mono lbl" style="margin-top:6px">RECENT RECORDED MATCHES</span>
-          <div id="lb-matches" class="lb-body mono">Loading…</div>
+          <div id="lb-body" class="lb-body">Loading…</div>
+          <span class="lbl" style="margin-top:4px">Recent recorded matches</span>
+          <div id="lb-matches" class="lb-body">Loading…</div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-trophies">
         <div class="gno-box">
-          <div class="mono lbl" style="margin-bottom:6px">ACHIEVEMENT TROPHIES (GRC721 · $EMTROPHY)</div>
+          <div class="lbl" style="margin-bottom:4px">Achievement trophies (GRC721 · $EMTROPHY)</div>
           <div id="tr-body" class="tr-body"></div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-wagers">
         <div class="gno-box">
-          <div class="mono lbl" style="margin-bottom:2px">CREATE ESCROWED GNOT WAGER ROOM</div>
+          <div class="lbl" style="margin-bottom:2px">Create escrowed GNOT wager room</div>
           <div class="gno-row">
-            <input id="wg-room" maxlength="12" placeholder="ROOM CODE (AUTO IF EMPTY)" autocomplete="off" spellcheck="false" style="flex:1.2">
-            <select id="wg-max" style="flex:0.8"><option value="2">1v1 (2 MAX)</option><option value="4">4 PLAYERS</option><option value="6">6 PLAYERS</option></select>
+            <input id="wg-room" maxlength="12" placeholder="Room code (auto if empty)" autocomplete="off" spellcheck="false" style="flex:1.2">
+            <select id="wg-max" style="flex:0.8"><option value="2">1v1 (2 max)</option><option value="4">4 players</option><option value="6">6 players</option></select>
             <input id="wg-stake" type="number" min="0.1" step="0.1" value="1" title="Stake in GNOT" style="flex:0.7">
           </div>
-          <button type="button" class="btn sm go-gno" id="wg-create">ESCROW STAKE &amp; CREATE ROOM</button>
-          <p class="mono hint" style="margin:0">Uses your selected Arena &amp; Mode. Joiners match the GNOT stake; consensus pays out the pot.</p>
-          <div id="wg-body" class="lb-body mono">Loading…</div>
+          <button type="button" class="btn sm go-gno" id="wg-create">Escrow stake &amp; create room</button>
+          <p class="hint" style="margin:0">Uses your selected Arena &amp; Mode on all 6 maps. Joiners match the GNOT stake; consensus pays out the pot.</p>
+          <div id="wg-body" class="lb-body">Loading…</div>
         </div>
       </div>
     </div>
@@ -209,7 +233,7 @@
       <div class="field"><label class="mono" for="music">MUSIC <b id="music-val"></b></label><input id="music" type="range" min="0" max="1" step="0.05"></div>
       <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
       <div class="field"><span class="mono lbl">TOUCH CONTROLS</span><div class="seg seg3" id="touch-seg"><button type="button" data-t="auto">AUTO</button><button type="button" data-t="on">ON</button><button type="button" data-t="off">OFF</button></div></div>
-      <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
+      <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk" title="Slows the look near enemies on touch and controllers. Never used with a mouse."><input id="assist" type="checkbox"><span>AIM ASSIST (TOUCH, PAD)</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
     </div>
   </main>
 </div>

@@ -70,6 +70,10 @@ func RecordMatch(cur realm, mapID, mode string, kills, deaths, bestStreak, score
 	cleanRoom := sanitizeTag(roomCode, 12)
 	height := runtime.ChainHeight()
 
+	bountyDone, bountyBonus, bountyTitle := evaluateDailyBounty(p, mapID, mode, kills, deaths, bestStreak, won, cleanRoom)
+	finalRating := p.Rating
+	finalDelta := delta + bountyBonus
+
 	entry := &MatchEntry{
 		ID:         nextMatchID,
 		Height:     height,
@@ -82,8 +86,8 @@ func RecordMatch(cur realm, mapID, mode string, kills, deaths, bestStreak, score
 		BestStreak: bestStreak,
 		Score:      score,
 		Won:        won,
-		NewRating:  newRating,
-		RatingDiff: delta,
+		NewRating:  finalRating,
+		RatingDiff: finalDelta,
 		RoomCode:   cleanRoom,
 	}
 	nextMatchID++
@@ -100,19 +104,25 @@ func RecordMatch(cur realm, mapID, mode string, kills, deaths, bestStreak, score
 		"kills", strconv.Itoa(kills),
 		"deaths", strconv.Itoa(deaths),
 		"won", strconv.FormatBool(won),
-		"rating", strconv.Itoa(newRating),
-		"delta", strconv.Itoa(delta),
+		"rating", strconv.Itoa(finalRating),
+		"delta", strconv.Itoa(finalDelta),
 	)
 
 	var b strings.Builder
 	b.WriteString(`{"match_id":`)
 	b.WriteString(strconv.Itoa(entry.ID))
 	b.WriteString(`,"rating":`)
-	b.WriteString(strconv.Itoa(newRating))
+	b.WriteString(strconv.Itoa(finalRating))
 	b.WriteString(`,"delta":`)
-	b.WriteString(strconv.Itoa(delta))
+	b.WriteString(strconv.Itoa(finalDelta))
 	b.WriteString(`,"tier":`)
-	b.WriteString(jsonQuote(emerge_elo.RankTier(newRating)))
+	b.WriteString(jsonQuote(emerge_elo.RankTier(finalRating)))
+	b.WriteString(`,"bounty_completed":`)
+	b.WriteString(strconv.FormatBool(bountyDone))
+	b.WriteString(`,"bounty_bonus":`)
+	b.WriteString(strconv.Itoa(bountyBonus))
+	b.WriteString(`,"bounty_title":`)
+	b.WriteString(jsonQuote(bountyTitle))
 	b.WriteString(`,"minted":[`)
 	for i, m := range minted {
 		if i > 0 {

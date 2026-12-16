@@ -3,13 +3,13 @@
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
 - **Play in Browser:** https://fast-na-ana.github.io/emerge/
-- **Live Gno.land Realm (`onyx-1`):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
-- **Download Android App:** **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Live Gno.land Realm (`onyx-1` v2):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
+- **Download Android App:** **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.0.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
@@ -142,11 +142,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (1.57 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -200,20 +200,44 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
 
-## Gno.land Integration (`onyx-1` Testnet)
+## Gno.land Integration (`onyx-1` Testnet + Mainnet-Ready)
 
-Emerge integrates on-chain progression, identity, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
+Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
 
-- **Pure Gno ELO Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge_elo` (deployed on `onyx-1` at height `1788550`) — deterministic ELO/MMR rating calculation, rank tiers, and match/profile validation, verified with `gno test`.
-- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge` (deployed on `onyx-1` at height `1788553`)
-  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
-  - **RPC Endpoint**: `https://gno.rpc.testnet.cumulo.me` (`chain-id: onyx-1`)
-  - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
-  - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported read helpers (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`) for cross-realm composability.
+- **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge_elo` (v2 deployed on `onyx-1` at height `1905247`; v1 at `1788550`) — deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **6 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`) and **5 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`), verified with `gno test`.
+- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge` (v2 deployed on `onyx-1` at height `1905254`; v1 at `1788553`)
+  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
+  - **RPC Endpoint**: `https://rpc.onyx.testnets.gno.land` (fallback: `https://gno.rpc.testnet.cumulo.me`, `chain-id: onyx-1`)
+  - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?clans`, `?bounty`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
+  - **On-Chain Clans & Squad Leaderboard (`[TAG]`)**: players create or join 2–5 character clans (`CreateClan`, `JoinClan`, `LeaveClan`) whose members' combined ELO ranks on `GetClansJSON()` and `?clans`.
+  - **Deterministic Daily Arena Bounties**: 7 rotating daily objectives (e.g. *Takeover Control*, *Garden Raider*, *Clan & Online Rep*) automatically evaluated inside `RecordMatch` for bonus ELO and an on-chain consecutive daily streak (`GetDailyBountyJSON`).
+  - **Player Profiles & Callsign Registry**: claim a unique callsign, preferred skin colour, and default loadout (`SetProfile`), auto-loaded when connecting a wallet, with exported JSON endpoints (`GetProfileJSON`, `ResolveCallsign`, `GetOverviewJSON`, `GetLeaderboardJSON`, `GetWagerRoomsJSON`).
+  - **Cross-Realm Gamer Reputation Helpers**: other Gno realms (DAOs, tournament brackets, GRC20 faucets, NFT drops) can import `r/.../emerge` directly and query `GetPlayerRating(addr)`, `GetPlayerTier(addr)`, `IsVerifiedPlayer(addr)`, `HasTrophy(addr, badgeKey)`, `GetClanOf(addr)`, `GetBountyStreak(addr)`, and `ResolveCallsign(callsign)`.
   - **GRC721 Trophy Skins (`EMTROPHY`)**: mints GRC721 achievement NFTs on combat/victory milestones that unlock exclusive skins in the Emerge colour picker.
-  - **GNOT Wager / Tournament Rooms**: create and join escrowed `ugnot` stake rooms (`CreateWagerRoom`, `JoinWagerRoom`, `ReportWagerWinner`, `CancelWagerRoom`) with consensus payout and timeout refund.
-- **Wallets (Web & Android APK)**: connect **Adena** on desktop browsers, or use the built-in **Guest Burner Wallet** (BIP-39 mnemonic persisted in `localStorage`) on mobile/APK and extension-free browsers via `src/gno.js`.
-- **Tests**: `node test/gno.mjs` verifies the **GNO.LAND** tab UI, guest wallet persistence, locked trophy skins, Solo vs Bots preservation, and match-end payload emission.
+  - **GNOT Wager / Tournament Rooms**: create and join escrowed `ugnot` stake rooms (`CreateWagerRoom`, `JoinWagerRoom`, `ReportWagerWinner`, `CancelWagerRoom`) with consensus payout and timeout refund across all 6 maps and 5 modes.
+- **Tests**: `node test/gno.mjs` verifies the **Gno.land** tab UI, guest wallet persistence, locked trophy skins, Solo vs Bots preservation, and match-end payload emission; `gno test` verifies all Gno unit/realm tests.
+
+### Reusable Gno Mobile & WebView Signer (`src/gno-mobile-signer.js`)
+
+Browser extensions like Adena do not exist inside Capacitor/Android APKs, React Native WebViews, or mobile browsers. Emerge packages its Gno signing transport as a standalone, **zero-Node-polyfill** ES module (`src/gno-mobile-signer.js`) that other Gno builders can drop into any browser, WebGL game, or mobile hybrid app to sign and broadcast `/vm.m_call` transactions and run `vm/qeval` queries:
+
+```js
+import { createGnoMobileClient } from './src/gno-mobile-signer.js';
+
+const gno = createGnoMobileClient({
+  appName: 'MyGnoApp',
+  chainId: 'onyx-1',
+  realmPath: 'gno.land/r/g1.../myrealm',
+  rpcEndpoints: ['https://rpc.onyx.testnets.gno.land'],
+});
+
+// Auto-provisions (or restores) a persistent BIP-39 g1... wallet in localStorage
+await gno.connectGuestWallet();
+
+// Query read-only state via vm/qeval and broadcast a signed /vm.m_call transaction
+const overview = JSON.parse(await gno.qevalString('GetOverviewJSON("")'));
+const tx = await gno.callRealm('RecordScore', ['1500']);
+```
 
 ## Credits
 

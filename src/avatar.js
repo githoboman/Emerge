@@ -30,8 +30,6 @@ export function makeNameTag(text, color) {
   return s;
 }
 
-const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
-
 // where each weapon sits and where the hands go (weapon space, before scaling)
 const GUN = 0.84;
 const HOLD = {
@@ -39,7 +37,18 @@ const HOLD = {
   shotgun: { r: [0, -0.08, 0.115], l: [-0.006, -0.03, -0.38] }, pistol: { r: [0, -0.075, 0.04], l: [-0.03, -0.085, 0.035], z: -0.2 }, hcannon: { r: [0, -0.08, 0.04], l: [-0.034, -0.085, 0.035], z: -0.2 },
   knife: { r: [0, 0, 0.02], l: null, z: -0.16 },
 };
-const UPPER = 0.29, LOWER = 0.285;
+const UPPER = 0.29, LOWER = 0.285, THIGH = 0.41, SHIN = 0.455;
+const E1 = new THREE.Euler(0, 0, 0, 'YXZ'), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QT = new THREE.Quaternion();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (x) => x * x * (3 - 2 * x);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const LEG = [0, 0];
+// thigh and knee angles that put a foot `f` ahead of the hip and `d` below it
+function leg(f, d) {
+  const L = clamp(Math.hypot(f, d), 0.2, THIGH + SHIN - 0.004);
+  LEG[0] = Math.atan2(f, d) + Math.acos(clamp((THIGH * THIGH + L * L - SHIN * SHIN) / (2 * THIGH * L), -1, 1));
+  LEG[1] = Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - L * L) / (2 * THIGH * SHIN), -1, 1)) - Math.PI;
+  return LEG;
+}
 const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), M1 = new THREE.Matrix4(), HALF = new THREE.Quaternion();
 
 // two-bone IK: put the hand of `arm` at point t (torso space), elbow swinging towards `hint`
@@ -89,10 +98,10 @@ export class Avatar {
     });
     this.hand = { l: new THREE.Vector3(), r: new THREE.Vector3() }; this.handed = false;
 
-    this.phase = 0;
-    this.pose = Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
-    this.pose.hipY = 0.9;
-    this.kick = 0; this.meleeT = 0;
+    this.phase = 0; this.t = Math.random() * 20;
+    this.w = { air: 0, slide: 0, crouch: 0, relax: 0 };     // how much of each state shows right now
+    this.move = 0; this.lean = [0, 0]; this.land = 0; this.vy = 0; this.back = false;
+    this.kick = 0; this.meleeT = 0; this.alert = 0;
     this.dead = false; this.deathT = 0; this.weapon = 'rifle';
   }
 
@@ -102,8 +111,8 @@ export class Avatar {
     this.tag = makeNameTag(name, color); this.tag.position.y = 2.35; this.root.add(this.tag);
   }
 
-  shoot() { this.kick = 1; }
-  melee() { this.meleeT = 0.32; }
+  shoot() { this.kick = 1; this.alert = 1.3; }
+  melee() { this.meleeT = 0.32; this.alert = 0.8; }
   toss() { this.tossT = 0.36; }
   // 2: sculpted body with fur strands, 1: without strands, 0: the light far-away version
   setDetail(n) {
@@ -117,86 +126,102 @@ export class Avatar {
     return this.guns[id];
   }
 
-  // st: {pos, yaw, pitch, vel, crouched, airborne, sliding, alive, weapon}
+  // st: {pos, yaw, pitch, vel, crouched, airborne, sliding, alive, weapon, aim, reload, zip, wave}
   update(dt, st) {
+    const [LL, LR] = this.legs, [AL, AR] = this.arms, ease = (r) => 1 - Math.exp(-r * dt);
     // ---- death / respawn
     if (!st.alive) {
       if (!this.dead) { this.dead = true; this.deathT = 0; this.fallDir = Math.random() < 0.5 ? 1 : -1; }
       this.deathT += dt;
-      const k = Math.min(1, this.deathT / 0.45);
-      const e = k * k;
+      const e = Math.min(1, this.deathT / 0.45) ** 2, j = ease(9);
       this.body.rotation.x = this.fallDir * e * 1.45;
       this.body.position.y = -e * 0.15;
+      // limbs let go: knees fold, arms fly out
+      LL.th.rotation.x = lerp(LL.th.rotation.x, 0.7, j); LL.kn.rotation.x = lerp(LL.kn.rotation.x, -1.2, j); LR.th.rotation.x = lerp(LR.th.rotation.x, -0.25, j); LR.kn.rotation.x = lerp(LR.kn.rotation.x, -0.6, j);
+      [AL, AR].forEach((A, i) => { const s = i ? 1 : -1; Q1.setFromEuler(E1.set(-this.fallDir * 1.1, 0, s * 1.5)); A.sh.quaternion.slerp(Q1, j); A.el.rotation.x = lerp(A.el.rotation.x, 0.5, j); });
       this.tag.visible = false;
       this.root.visible = this.deathT < 1.6;
       return;
     }
-    if (this.dead) { this.dead = false; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; }
+    if (this.dead) { this.dead = false; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; this.hipYaw = st.yaw; }
     this.root.visible = true;
     this.root.position.set(st.pos[0], st.pos[1], st.pos[2]);
     this.root.rotation.y = st.yaw;
+    this.t += dt;
 
-    // ---- locomotion values in the character's frame
-    const sy = Math.sin(st.yaw), cy = Math.cos(st.yaw);
-    const fwd = st.vel[0] * -sy + st.vel[2] * -cy;
-    const side = st.vel[0] * cy + st.vel[2] * -sy;
-    const speed = Math.hypot(st.vel[0], st.vel[2]);
-    const amp = Math.min(1, speed / 6.5);
-    const stride = st.crouched ? 0.9 : 1.5;
-    if (!st.airborne && !st.sliding) this.phase += (speed * dt / stride) * Math.PI;
-    const ph = this.phase;
-    const fr = speed > 0.3 ? fwd / speed : 1, sr = speed > 0.3 ? side / speed : 0;
-    const dirSign = fr >= -0.2 ? 1 : -1;
+    // ---- what the body is doing, in its own frame
+    const W = this.w, t = this.t, sy = Math.sin(st.yaw), cy = Math.cos(st.yaw);
+    const fwd = st.vel[0] * -sy + st.vel[2] * -cy, side = st.vel[0] * cy + st.vel[2] * -sy, speed = Math.hypot(st.vel[0], st.vel[2]);
+    W.air = lerp(W.air, st.airborne && !st.sliding ? 1 : 0, ease(st.airborne ? 16 : 22)); W.slide = lerp(W.slide, st.sliding ? 1 : 0, ease(14)); W.crouch = lerp(W.crouch, st.crouched && !st.sliding ? 1 : 0, ease(13));
+    if (this.wasAir && !st.airborne) this.land = clamp(-this.vy / 11, 0.15, 1);          // knees take the landing
+    this.wasAir = st.airborne; this.vy = st.vel[1]; this.land *= Math.exp(-dt * 7);
+    this.move = lerp(this.move, clamp(speed / 1.6, 0, 1), ease(14));
+    const run = clamp(speed / 7.2, 0, 1.1), M = this.move, cr = W.crouch;
 
-    // ---- target pose
-    const T = {};
-    const swing = Math.sin(ph) * 0.75 * amp;
-    if (st.sliding) {
-      Object.assign(T, { hipY: 0.46, lean: 0.38, side: 0, twist: 0.15, thL: 1.35, knL: -0.2, thR: 0.35, knR: -1.75, thLz: 0, thRz: 0 });
-    } else if (st.airborne) {
-      Object.assign(T, { hipY: 0.92, lean: -0.08, side: -sr * 0.1, twist: 0, thL: 0.95, knL: -1.3, thR: -0.25, knR: -0.5, thLz: 0, thRz: 0 });
-    } else if (st.crouched) {
-      Object.assign(T, {
-        hipY: 0.42 - Math.abs(Math.cos(ph)) * 0.02 * amp, lean: -0.28, side: -sr * 0.08, twist: Math.sin(ph) * 0.06 * amp,
-        thL: 1.35 + swing * 0.5 * fr, thR: 1.35 - swing * 0.5 * fr, knL: -2.1 + Math.max(0, Math.sin(ph)) * 0.4 * amp, knR: -2.1 + Math.max(0, -Math.sin(ph)) * 0.4 * amp,
-        thLz: swing * 0.25 * sr, thRz: -swing * 0.25 * sr,
-      });
+    // ---- hips turn the way you run; standing, the feet stay planted and step round when the aim moves away
+    if (this.hipYaw === undefined) this.hipYaw = st.yaw;
+    if (speed > 0.8) {
+      const way = Math.atan2(-side, fwd), lim = this.back ? 1.35 : 1.95; this.back = Math.abs(way) > lim;
+      const h = this.back ? wrap(way + Math.PI) : way;
+      this.hipYaw += wrap(st.yaw + clamp(h, -1.15, 1.15) - this.hipYaw) * ease(11); this.turning = false;
     } else {
-      const bob = Math.abs(Math.cos(ph)) * 0.06 * amp;
-      Object.assign(T, {
-        hipY: 0.9 - bob + 0.02, lean: -fwd * 0.022, side: -side * 0.02, twist: Math.sin(ph) * 0.14 * amp * dirSign,
-        thL: swing * fr, thR: -swing * fr,
-        knL: -(0.1 + Math.max(0, Math.sin(ph + 1.2)) * 1.1) * amp, knR: -(0.1 + Math.max(0, Math.sin(ph + 1.2 + Math.PI)) * 1.1) * amp,
-        thLz: swing * 0.45 * sr - 0.02, thRz: -swing * 0.45 * sr + 0.02,
-      });
+      const off = wrap(st.yaw - this.hipYaw); if (Math.abs(off) > 0.5) this.turning = true; else if (Math.abs(off) < 0.06) this.turning = false;
+      if (this.turning) this.hipYaw += off * ease(7);
     }
-    const k = Math.min(1, dt * 14), k2 = k;
-    for (const key of POSE_KEYS) this.pose[key] = lerp(this.pose[key], T[key], k);
-    const P = this.pose;
+    this.hipYaw = st.yaw + clamp(wrap(this.hipYaw - st.yaw), -1.25, 1.25);
+    this.shuffle = lerp(this.shuffle || 0, this.turning ? 1 : 0, ease(12));
+    const H = this.hipYaw - st.yaw;
 
-    this.hips.position.y = P.hipY;
-    this.hips.rotation.set(0, P.twist * 0.5, 0);
-    const [L, R] = this.legs;
-    L.th.rotation.set(P.thL, 0, P.thLz); L.kn.rotation.x = P.knL;
-    R.th.rotation.set(P.thR, 0, P.thRz); R.kn.rotation.x = P.knR;
-    this.torso.rotation.set(P.lean, -P.twist, P.side);
-    this.head.rotation.x = Math.max(-0.6, Math.min(0.6, st.pitch * 0.5));
+    // ---- legs: each foot is planted while it carries weight, then swings through
+    const cycle = lerp(lerp(1.35, 3.05, clamp(run, 0, 1)), 1.15, cr), duty = lerp(0.62, 0.4, run);
+    if (!st.airborne && !st.sliding) this.phase = (this.phase + speed * dt / cycle) % 1;
+    const U = this.phase, reach1 = Math.min(cycle * duty, lerp(0.86, 0.56, cr)) / 2, dir = this.back ? -1 : 1, ph = U * Math.PI * 2, swing = Math.sin(ph - duty * Math.PI);
+    const breathe = Math.sin(t * 1.9), drift = Math.sin(t * 0.55), mid = Math.cos((U - duty / 2) * Math.PI * 4);
+    let hipY = lerp(0.885 - 0.035 * run * M - 0.04 * run * M * mid + breathe * 0.004 * (1 - M), 0.5 - 0.02 * M * mid, cr) - this.land * 0.2 * (1 - cr * 0.6);
+    hipY = lerp(lerp(hipY, 0.9, W.air), 0.46, W.slide);
+    const rise = clamp(st.vel[1] / 5, -1, 1), pedal = Math.sin(t * 7) * 0.12;
+    [LL, LR].forEach((g, i) => {
+      const s = i ? 1 : -1, u = (U + (i ? 0.5 : 0)) % 1, down = u < duty, q = down ? 0 : (u - duty) / (1 - duty);
+      let f = down ? reach1 - 2 * reach1 * u / duty : -reach1 + 2 * reach1 * smooth(q); const up = down ? 0 : Math.sin(Math.PI * Math.pow(q, 0.75)) * lerp(0.1 + 0.3 * run, 0.12, cr);
+      if (!down) f -= Math.sin(Math.PI * Math.min(1, q * 1.5)) * 0.16 * run * (1 - cr);      // heel comes up behind
+      const still = -s * lerp(0.09, 0.2, cr), lift = Math.max(0, Math.sin(t * 13 + (i ? Math.PI : 0))) * 0.09 * this.shuffle;
+      const y = lerp(lift, up, M), x = leg(lerp(still, f * dir, M), hipY - 0.04 - y);
+      let th = x[0], kn = x[1];
+      th = lerp(th, i ? lerp(0.12, -0.25, (rise + 1) / 2) - pedal : lerp(0.45, 1.05, (rise + 1) / 2) + pedal, W.air); kn = lerp(kn, i ? lerp(-0.45, -0.95, (rise + 1) / 2) : lerp(-0.6, -1.45, (rise + 1) / 2), W.air);
+      th = lerp(th, i ? 0.35 : 1.35, W.slide); kn = lerp(kn, i ? -1.75 : -0.2, W.slide);
+      g.th.rotation.set(th, 0, s * lerp(0.05, 0.16, cr) * (1 - M * 0.7) - drift * 0.03 * (1 - M)); g.kn.rotation.x = kn;
+    });
+    this.hips.position.set(drift * 0.026 * (1 - M) * (1 - W.air) + swing * 0.018 * run * M, hipY, 0);
+    this.hips.rotation.set(0, H + swing * 0.1 * run * M * dir, swing * 0.05 * run * M);
 
-    // ---- weapon + arms follow aim pitch
+    // ---- upper body: leans into the run and into turns, shoulders work against the hips
     const melee = this.meleeT > 0, show = melee ? 'knife' : st.weapon, gun = this._gun(show), hold = HOLD[show];
     if (show !== this.shown) { this.shown = show; for (const k in this.guns) this.guns[k].mesh.visible = k === show; if (gun) this.muzzle.position.copy(gun.muzzle).multiplyScalar(GUN); }
-    this.kick = Math.max(0, this.kick - dt * 10);
+    this.kick = Math.max(0, this.kick - dt * 10); this.alert = Math.max(0, this.alert - dt);
     if (melee) this.meleeT -= dt;
     if (this.tossT > 0) this.tossT -= dt;
-    this.load = lerp(this.load || 0, st.reload ? 1 : 0, Math.min(1, dt * 9));
-    const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean
-    const [AL, AR] = this.arms, hint = this._hint || (this._hint = new THREE.Vector3()), G = this.gunPivot;
-    const arc = melee ? Math.sin((1 - this.meleeT / 0.32) * Math.PI) : 0, knife = show === 'knife', two = hold && hold.l, stance = two && !hold.z ? 0.42 : two ? 0.12 : 0.2;
-    this.torso.rotation.y -= stance;                                       // bladed stance: off-hand shoulder forward
-    this.head.rotation.y = stance; this.head.rotation.order = 'YXZ';
-    G.rotation.set(aim - this.load * 0.35, stance + arc * 0.9 - (knife && melee ? 0.4 : 0), this.load * 0.5 - P.side);
-    G.position.set(two ? 0.1 : 0.2, 0.33 - this.load * 0.07 - (knife ? 0.1 : 0), -0.1 + (hold && hold.z ? hold.z : 0) + this.kick * 0.05 - arc * 0.32);
+    this.load = lerp(this.load || 0, st.reload ? 1 : 0, ease(9));
+    // running with nothing to shoot at: the weapon comes down and the arms swing; it is back on target the moment it is needed
+    const easy = speed > 4 && !st.crouched && !st.sliding && !st.airborne && !st.aim && !st.reload && !st.zip && !melee && !(this.tossT > 0) && this.alert <= 0;
+    W.relax = lerp(W.relax, easy ? 1 : 0, ease(easy ? 6 : 24));
+    const rx = W.relax, pump = swing * run * M, two = hold && hold.l, small = hold && hold.z, knife = show === 'knife';
+    const stance = (two && !small ? 0.42 : two ? 0.12 : 0.2) * (1 - rx * 0.6), arc = melee ? Math.sin((1 - this.meleeT / 0.32) * Math.PI) : 0;
+    this.lean[0] = lerp(this.lean[0], st.sliding ? 0.38 : st.airborne ? -0.1 : -fwd * 0.024 - cr * 0.22, ease(9)); this.lean[1] = lerp(this.lean[1], -side * 0.022, ease(9));
+    Q1.copy(this.hips.quaternion.setFromEuler(this.hips.rotation)).invert();
+    QT.setFromEuler(E1.set(this.lean[0] + breathe * 0.012 * (1 - M) + this.kick * 0.035 - this.land * 0.22, -stance + H * 0.3 - pump * dir * (0.1 + rx * 0.16), this.lean[1] - drift * 0.012 * (1 - M)));
+    this.torso.quaternion.copy(Q1).multiply(QT);
+    Q2.copy(QT).invert();
+    this.head.quaternion.copy(Q2).multiply(Q1.setFromEuler(E1.set(clamp(st.pitch * 0.65, -0.75, 0.75) + mid * 0.02 * run * M, this.alert || st.aim ? 0 : Math.sin(t * 0.43) * 0.12 * (1 - M), 0)));
+
+    // ---- weapon: points exactly along the aim, whatever the body under it does
+    const G = this.gunPivot, hint = this._hint || (this._hint = new THREE.Vector3()), sway = 1 - 0.75 * (this.alert > 0 || st.aim ? 1 : 0);
     if (st.zip) G.rotation.set(-1.2, 0, 0);
+    else G.quaternion.copy(Q2).multiply(Q1.setFromEuler(E1.set(
+      st.pitch * (1 - rx) - rx * (small ? 0.55 : 0.34) - this.load * 0.35 + (breathe * 0.008 * (1 - M) + mid * 0.02 * run * M) * sway,
+      arc * 0.9 - (knife && melee ? 0.4 : 0) + rx * ((small ? 0.1 : 0.72) + pump * 0.2) + pump * 0.03 * sway,
+      this.load * 0.5 + rx * (small ? 0 : 0.28) + pump * 0.05 * sway)));
+    G.position.set((two ? 0.1 : 0.2) + pump * (0.02 * sway + 0.05 * rx), 0.33 - this.load * 0.07 - (knife ? 0.1 : 0) - (0.5 + mid * 0.5) * 0.022 * run * M * sway - rx * 0.1, -0.1 + (small ? hold.z : 0) + this.kick * 0.06 - arc * 0.32 + rx * 0.03);
+    if (small && rx > 0.01) G.position.lerp(V1.set(0.3, 0.0 + Math.abs(pump) * 0.1, -0.12 - pump * 0.26), rx);           // one-handed: both arms pump
     if (hold) {
       const R = this.hand.r.fromArray(hold.r).multiplyScalar(GUN).applyEuler(G.rotation).add(G.position);
       reach(AR, st.zip ? R.set(0.12, 0.98, -0.12) : R, hint.set(0.7, -1, 0.35));
@@ -205,20 +230,20 @@ export class Avatar {
       else if (this.tossT > 0) { const k = 1 - this.tossT / 0.36; Lh.set(-0.3 + k * 0.16, 0.45 + Math.sin(k * 3.1) * 0.32, 0.22 - k * 0.72); }
       else if (two) {
         Lh.fromArray(hold.l).multiplyScalar(GUN).applyEuler(G.rotation).add(G.position);
-        if (this.load > 0.02) { const m = this.load * (0.5 + 0.5 * Math.sin((this.t || 0) * 9)); Lh.lerp(V1.set(-0.16, -0.02, -0.16), m); }       // magazine hand works between belt and gun
-      } else Lh.set(-0.34, -0.02 + Math.abs(Math.sin(ph)) * 0.06 * amp, -0.08 + Math.sin(ph) * 0.22 * amp);
+        if (small && rx > 0.01) Lh.lerp(V1.set(-0.32, 0.0 + Math.abs(pump) * 0.1, -0.12 + pump * 0.28), rx);
+        if (this.load > 0.02) { const m = this.load * (0.5 + 0.5 * Math.sin(t * 9)); Lh.lerp(V1.set(-0.16, -0.02, -0.16), m); }       // magazine hand works between belt and gun
+      } else Lh.set(-0.34, -0.02 + Math.abs(pump) * 0.12 + W.air * 0.22, -0.1 + pump * 0.3);
       reach(AL, Lh, hint.set(-0.8, -1, 0.1));
-    } else for (const [A, s] of [[AL, -1], [AR, 1]]) { A.sh.rotation.set(Math.sin(ph) * 0.3 * amp, 0, s * 0.12); A.el.rotation.set(0.2, 0, 0); }
+    } else for (const [A, s] of [[AL, -1], [AR, 1]]) { A.sh.rotation.set(-s * pump * 0.6 + breathe * 0.02, 0, s * 0.12); A.el.rotation.set(0.25 + run * 0.6, 0, 0); }
     if (st.wave) { AL.sh.rotation.set(0.25, 0, -2.5 + Math.sin(st.wave * 9) * 0.28); AL.el.rotation.set(0, 0, -0.35 + Math.sin(st.wave * 9) * 0.35); }
     // secondary motion: tails swish, wings buzz
-    this.t = (this.t || 0) + dt;
-    if (this.tail) this.tail.rotation.set(Math.max(-0.5, Math.min(0.6, -st.vel[1] * 0.05)) + amp * 0.25, Math.sin(this.t * 2.3 + ph) * (0.28 + amp * 0.25), 0);
+    if (this.tail) this.tail.rotation.set(clamp(-st.vel[1] * 0.05, -0.5, 0.6) + run * 0.25 + mid * 0.08 * run, Math.sin(t * 2.3) * (0.28 + run * 0.1) - pump * 0.3, 0);
     if (this.wings) for (const w of this.wings) {
-      const s = w.userData.s, k = w.userData.kind, air = st.airborne || st.zip;
-      w.rotation.y = k === 'bee' ? s * (Math.sin(this.t * (air ? 70 : 26)) * 0.55 - 0.25) : 0;
-      w.rotation.z = k === 'owl' ? lerp(w.rotation.z, s * (air ? 1.1 + Math.sin(this.t * 22) * 0.5 : 0), k2) : k === 'shell' ? lerp(w.rotation.z, s * (air ? 0.75 : 0), k2) : 0;
+      const s = w.userData.s, k = w.userData.kind, air = st.airborne || st.zip, e = ease(14);
+      w.rotation.y = k === 'bee' ? s * (Math.sin(t * (air ? 70 : 26)) * 0.55 - 0.25) : 0;
+      w.rotation.z = k === 'owl' ? lerp(w.rotation.z, s * (air ? 1.1 + Math.sin(t * 22) * 0.5 : 0.04 * mid * run), e) : k === 'shell' ? lerp(w.rotation.z, s * (air ? 0.75 : 0), e) : 0;
     }
-    this.tag.position.y = 2.35 - (0.9 - P.hipY);
+    this.tag.position.y = 2.35 - (0.9 - hipY);
   }
 
   muzzleWorld(out = new THREE.Vector3()) {

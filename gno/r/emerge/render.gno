@@ -14,6 +14,12 @@ func Render(path string) string {
 	if path == "trophies" {
 		return renderTrophies()
 	}
+	if path == "clans" {
+		return renderClans()
+	}
+	if path == "bounty" {
+		return renderBounty()
+	}
 	if path == "wagers" {
 		return renderWagers()
 	}
@@ -23,14 +29,14 @@ func Render(path string) string {
 	if strings.HasPrefix(path, "map/") {
 		m := strings.TrimPrefix(path, "map/")
 		if !emerge_elo.IsValidMap(m) {
-			return "# Unknown Arena Map\n\nValid maps: `maple`, `sunstone`, `saltworks`, `drill`.\n"
+			return "# Unknown Arena Map\n\nValid maps: `garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`.\n"
 		}
 		return renderFilteredBoard("Arena Map: "+strings.ToUpper(m), "map:"+m)
 	}
 	if strings.HasPrefix(path, "mode/") {
 		mo := strings.TrimPrefix(path, "mode/")
 		if !emerge_elo.IsValidMode(mo) {
-			return "# Unknown Mode\n\nValid modes: `ffa`, `tdm`, `ctf`, `plant`.\n"
+			return "# Unknown Mode\n\nValid modes: `zones`, `ffa`, `tdm`, `ctf`, `plant`.\n"
 		}
 		return renderFilteredBoard("Mode: "+strings.ToUpper(mo), "mode:"+mo)
 	}
@@ -47,14 +53,18 @@ func Render(path string) string {
 	}
 
 	var b strings.Builder
-	b.WriteString("# Emerge Arena — On-Chain Leaderboard, Trophies & Wagers\n\n")
-	b.WriteString("Fast-movement browser & Android arena FPS backed by Gno.land (`emerge_elo` + `GRC721` trophies + `GNOT` escrow rooms).\n\n")
-	b.WriteString("Views: **Overview** · [Matches](?matches) · [GRC721 Trophies](?trophies) · [GNOT Wager Rooms](?wagers) · ")
-	b.WriteString("Maps: [Maple](?map/maple) / [Sunstone](?map/sunstone) / [Saltworks](?map/saltworks) / [Drill](?map/drill) · ")
-	b.WriteString("Modes: [FFA](?mode/ffa) / [TDM](?mode/tdm) / [CTF](?mode/ctf) / [Plant](?mode/plant)\n\n")
+	b.WriteString("# Emerge Arena — On-Chain Leaderboard, Clans, Bounties & Wagers\n\n")
+	b.WriteString("Fast-movement browser & Android arena shooter backed by Gno.land (`emerge_elo` + Clans + Daily Bounties + `GRC721` trophies + `GNOT` escrow rooms).\n\n")
+	b.WriteString("Views: **Overview** · [Clans](?clans) · [Daily Bounty](?bounty) · [Matches](?matches) · [GRC721 Trophies](?trophies) · [GNOT Wager Rooms](?wagers) · ")
+	b.WriteString("Maps: [Garden](?map/garden) / [Desk](?map/desk) / [Maple](?map/maple) / [Sunstone](?map/sunstone) / [Saltworks](?map/saltworks) / [Drill](?map/drill) · ")
+	b.WriteString("Modes: [Takeover](?mode/zones) / [FFA](?mode/ffa) / [TDM](?mode/tdm) / [CTF](?mode/ctf) / [Plant](?mode/plant)\n\n")
+
+	spec := activeBountyForDay(currentDayEpoch())
+	b.WriteString("> **Today's Arena Bounty — " + spec.Title + " (+" + strconv.Itoa(spec.BonusELO) + " ELO):** " + spec.Desc + "\n\n")
 
 	b.WriteString("| Metric | Value |\n|---|---|\n")
 	b.WriteString("| Tracked Players | " + strconv.Itoa(PlayerCount()) + " |\n")
+	b.WriteString("| Active Clans | " + strconv.Itoa(ClanCount()) + " |\n")
 	b.WriteString("| Recorded Matches | " + strconv.Itoa(MatchCount()) + " |\n")
 	b.WriteString("| GRC721 Trophies Minted | " + strconv.FormatInt(TrophySupply(), 10) + " |\n")
 	b.WriteString("| Total GNOT Wagered | " + formatGnot(TotalWageredUgnot()) + " |\n\n")
@@ -91,8 +101,12 @@ func renderLeaderboardTable(filter string) string {
 		if p.Verified {
 			badge = " ✓"
 		}
+		clanPrefix := ""
+		if p.ClanTag != "" {
+			clanPrefix = "`[" + p.ClanTag + "]` "
+		}
 		b.WriteString("| " + strconv.Itoa(i+1) + " | ")
-		b.WriteString("**" + p.Callsign + "**" + badge + " (`" + shortAddr(p.Addr.String()) + "`) | ")
+		b.WriteString(clanPrefix + "**" + p.Callsign + "**" + badge + " (`" + shortAddr(p.Addr.String()) + "`) | ")
 		b.WriteString(emerge_elo.RankTier(p.Rating) + " | ")
 		b.WriteString(strconv.Itoa(p.Rating) + " | ")
 		b.WriteString(strconv.Itoa(p.Wins) + " / " + strconv.Itoa(p.Matches) + " | ")
@@ -115,7 +129,12 @@ func renderPlayer(addrStr string) string {
 		ver = "Verified Callsign ✓"
 	}
 	b.WriteString("# " + p.Callsign + " (" + ver + ")\n\n")
+	clanLine := "None"
+	if p.ClanTag != "" {
+		clanLine = "`[" + p.ClanTag + "]`"
+	}
 	b.WriteString("- **Address:** `" + p.Addr.String() + "`\n")
+	b.WriteString("- **Clan:** " + clanLine + " · **Daily Bounties:** " + strconv.Itoa(p.BountiesDone) + " completed (streak " + strconv.Itoa(p.BountyStreak) + ")\n")
 	b.WriteString("- **Rank:** **" + emerge_elo.RankTier(p.Rating) + "** (" + strconv.Itoa(p.Rating) + " ELO · Peak " + strconv.Itoa(p.PeakRating) + ")\n")
 	b.WriteString("- **Loadout:** `" + strings.ToUpper(p.Primary) + "` + `" + strings.ToUpper(p.Secondary) + "` · Skin `" + p.Color + "`\n")
 	b.WriteString("- **Record:** " + strconv.Itoa(p.Wins) + " wins / " + strconv.Itoa(p.Matches) + " matches · " + strconv.Itoa(p.Kills) + " kills / " + strconv.Itoa(p.Deaths) + " deaths · Best streak " + strconv.Itoa(p.BestStreak) + "\n\n")
@@ -148,6 +167,40 @@ func renderTrophies() string {
 			cnt = badgeMintCount[spec.Key]
 		}
 		b.WriteString("| **" + spec.Name + "** | " + spec.Desc + " | " + spec.SkinName + " (`" + spec.SkinColor + "`) | " + strconv.Itoa(cnt) + " |\n")
+	}
+	return b.String()
+}
+
+func renderClans() string {
+	var b strings.Builder
+	b.WriteString("# Emerge Clans & Squad Leaderboard\n\n")
+	top := topClans(25)
+	if len(top) == 0 {
+		b.WriteString("_No clans registered yet. Create a `[TAG]` squad in-game to rank on the clan board!_\n")
+		return b.String()
+	}
+	b.WriteString("| # | Tag | Clan Name | Members | Combined ELO | Avg ELO | Wins | Kills |\n")
+	b.WriteString("|---|---|---|---|---|---|---|---|\n")
+	for i, cs := range top {
+		b.WriteString("| " + strconv.Itoa(i+1) + " | `[" + cs.clan.Tag + "]` | **" + cs.clan.Name + "** | ")
+		b.WriteString(strconv.Itoa(len(cs.clan.Members)) + " | " + strconv.Itoa(cs.totalELO) + " | ")
+		b.WriteString(strconv.Itoa(cs.avgELO) + " | " + strconv.Itoa(cs.totalWins) + " | " + strconv.Itoa(cs.totalKills) + " |\n")
+	}
+	return b.String()
+}
+
+func renderBounty() string {
+	day := currentDayEpoch()
+	spec := activeBountyForDay(day)
+	var b strings.Builder
+	b.WriteString("# Emerge Daily Arena Bounty (Day #" + strconv.Itoa(day) + ")\n\n")
+	b.WriteString("- **Active Objective:** **" + spec.Title + "**\n")
+	b.WriteString("- **Requirement:** " + spec.Desc + "\n")
+	b.WriteString("- **Reward:** **+" + strconv.Itoa(spec.BonusELO) + " Bonus ELO** + On-Chain Daily Streak\n\n")
+	b.WriteString("## Full Rotating 7-Day Bounty Schedule\n\n")
+	b.WriteString("| Key | Title | Objective | Bonus ELO |\n|---|---|---|---|\n")
+	for _, item := range dailyBounties {
+		b.WriteString("| `" + item.Key + "` | **" + item.Title + "** | " + item.Desc + " | +" + strconv.Itoa(item.BonusELO) + " |\n")
 	}
 	return b.String()
 }

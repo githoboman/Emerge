@@ -82,6 +82,7 @@ export function createTouchController(hooks) {
     if (e.pointerType !== 'touch') return;
     const g = hooks.getGame();
     if (!g || !hooks.isTouchMode() || hooks.isPauseOpen()) return;
+    g.input.direct = true;
     e.preventDefault();
     g.input.lastInput = performance.now();
 
@@ -166,7 +167,7 @@ export function createTouchController(hooks) {
       st.lastX = e.clientX;
       st.lastY = e.clientY;
       const sens = LOOK_SCALE * (hooks.getSettings().touchSens ?? 1);
-      g.input.dx += mx * sens;
+      g.input.direct = true; g.input.dx += mx * sens;
       g.input.dy += my * sens;
     }
   }, { passive: false });

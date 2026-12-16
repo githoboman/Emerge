@@ -28,7 +28,7 @@ const savedQuality = store.get('quality', null);
 const settings = {
   sens: store.get('sens', 1), padSens: store.get('padSens', 1), touchSens: store.get('touchSens', 1),
   fov: store.get('fov', 80), volume: store.get('volume', 0.6), music: store.get('music', 0.45),
-  quality: savedQuality ?? 'medium', invert: store.get('invert', false), showFps: store.get('showFps', false),
+  quality: savedQuality ?? 'medium', invert: store.get('invert', false), assist: store.get('assist', true), showFps: store.get('showFps', false),
   touch: store.get('touch', 'auto'), view: store.get('view', 'fp') === 'tp' ? 'tp' : 'fp',
 };
 
@@ -270,6 +270,7 @@ async function enterLockedFullscreen() {
 }
 $('showfps').checked = settings.showFps; $('showfps').onchange = () => { settings.showFps = $('showfps').checked; store.set('showFps', settings.showFps); $('fps').style.display = settings.showFps ? '' : 'none'; };
 $('fps').style.display = settings.showFps ? '' : 'none';
+$('assist').checked = settings.assist; $('assist').onchange = () => { settings.assist = $('assist').checked; store.set('assist', settings.assist); };
 $('invert').checked = settings.invert; $('invert').onchange = () => { settings.invert = $('invert').checked; store.set('invert', settings.invert); };
 
 // ---- loadout (non-economy modes)
@@ -584,7 +585,7 @@ document.addEventListener('mousemove', (e) => {
   game.input.lastInput = performance.now();
   // ignore occasional giant spikes some browsers produce
   if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
-  game.input.dx += e.movementX; game.input.dy += e.movementY;
+  game.input.direct = false; game.input.dx += e.movementX; game.input.dy += e.movementY;
 });
 document.addEventListener('mousedown', (e) => {
   if (!game || document.pointerLockElement !== canvas) return;

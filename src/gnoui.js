@@ -1,15 +1,17 @@
-// Menu "GNO.LAND" hub: auto-ready Guest Wallet (zero extension needed on mobile APK),
-// Adena support, on-chain callsign registry, filtered ELO leaderboards + recent match feed,
-// GRC721 ($EMTROPHY) achievement skins, escrowed GNOT wager rooms, and queued/auto match sync.
+// Menu "Gno.land" hub: auto-ready Guest Wallet (zero extension needed on mobile APK),
+// Adena support, on-chain callsign registry, [TAG] Clans + Clan Leaderboard,
+// Deterministic Daily Arena Bounties, filtered ELO leaderboards (all 6 maps & 5 modes),
+// GRC721 ($EMTROPHY) achievement skins, escrowed GNOT wager rooms, and auto match sync.
 import {
   GNOWEB_URL, TROPHY_SKINS, connectAdena, connectGuestWallet, disconnectWallet, autoReconnectWallet,
   getWalletState, getGuestMnemonic, onWalletChange, refreshWalletStatus, formatGnot, shortAddr,
   fetchOverview, fetchLeaderboard, fetchProfile, resolveCallsignOnChain,
-  saveProfileOnChain, recordMatchOnChain,
-  createWagerRoomOnChain, joinWagerRoomOnChain, reportWagerWinnerOnChain, cancelWagerRoomOnChain,
+  saveProfileOnChain, createClanOnChain, joinClanOnChain, leaveClanOnChain,
+  recordMatchOnChain, createWagerRoomOnChain, joinWagerRoomOnChain,
+  reportWagerWinnerOnChain, cancelWagerRoomOnChain,
 } from './gno.js';
 import { COLORS } from './config.js';
-import { CLASSIC_MAPS } from './maps/index.js';
+import { MAP_LIST } from './maps/index.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,18 +27,21 @@ function genRoomCode() {
   return out;
 }
 
-const CHAIN_OK = (map, mode) => CLASSIC_MAPS.includes(map) && ['ffa', 'tdm', 'ctf', 'plant'].includes(mode);
+const VALID_MAPS = MAP_LIST.map(m => m.id);
+const VALID_MODES = ['zones', 'ffa', 'tdm', 'ctf', 'plant'];
+const CHAIN_OK = (map, mode) => VALID_MAPS.includes(map) && VALID_MODES.includes(mode);
 
 export function initGnoUi(hooks) {
   let pickColor = hooks.getColor();
   let lastLoaded = 0;
   let lastCatalog = null;
+  let lastDailyBounty = null;
 
   const msg = (t, bad = false) => {
     const el = $('gno-msg');
     if (!el) return;
     el.textContent = t || '';
-    el.style.color = bad ? '#b3261e' : '#1d4ed8';
+    el.style.color = bad ? '#c22943' : '#23824a';
   };
   const busy = async (btn, fn) => {
     if (btn) btn.disabled = true;
@@ -52,7 +57,7 @@ export function initGnoUi(hooks) {
     if (!btn) return;
     const q = getQueue();
     btn.hidden = q.length === 0;
-    if (q.length) btn.textContent = `SYNC ${q.length} QUEUED MATCH${q.length > 1 ? 'ES' : ''} ON-CHAIN`;
+    if (q.length) btn.textContent = `Sync ${q.length} queued match${q.length > 1 ? 'es' : ''} on-chain`;
   }
 
   function unlockedColors(w) { return (w.profile && w.profile.skins) || []; }
@@ -93,9 +98,21 @@ export function initGnoUi(hooks) {
           <b>${esc(s.name)} ${got ? '✓' : ''}</b>
           <small>${esc(s.desc)} · <b>${esc(s.skinName)}</b> (${esc(minted)})</small>
         </div>
-        ${got ? `<button type="button" class="mini" data-equip="${s.color}">EQUIP</button>` : ''}
+        ${got ? `<button type="button" class="mini" data-equip="${s.color}">Equip</button>` : ''}
       </div>`;
     }).join('');
+  }
+
+  function paintBounty() {
+    const banner = $('gno-bounty-banner');
+    if (!banner) return;
+    const p = getWalletState().profile;
+    const b = (p && p.daily_bounty) || lastDailyBounty;
+    if (!b) return;
+    const done = !!b.completed;
+    banner.classList.toggle('done', done);
+    banner.innerHTML = `<div><b>Daily Bounty: ${esc(b.title)}</b> <span>(${esc(b.desc)})</span></div>
+      <span class="bounty-pill">${done ? `Done ✓ · Streak ${b.streak || 1}d` : `+${b.bonus_elo} ELO · Active`}</span>`;
   }
 
   function paintWallet() {
@@ -104,17 +121,24 @@ export function initGnoUi(hooks) {
     const verBadge = $('pilot-verified');
     if (verBadge) verBadge.hidden = !(p && p.exists && p.verified);
 
+    const clanTag = p && p.clan ? `[${esc(p.clan)}] ` : '';
     $('gw-status').innerHTML = w.connected
       ? `<b>${w.type === 'adena' ? 'ADENA' : 'GUEST'}</b> ${esc(shortAddr(w.address))} · ${esc(formatGnot(w.balanceUgnot))}` +
         (p && p.exists
-          ? `<br>${p.verified ? '✓ ' : ''}${esc(p.callsign)} · ${esc(p.tier)} ${p.rating} ELO · ${p.wins}W/${p.matches}M · ${p.badges.length}/6 trophies`
-          : '<br>No profile on-chain yet (save one in PROFILE).')
+          ? `<br>${p.verified ? '✓ ' : ''}${clanTag}${esc(p.callsign)} · ${esc(p.tier)} ${p.rating} ELO · ${p.wins}W/${p.matches}M · ${p.badges.length}/6 trophies`
+          : '<br>No profile on-chain yet (save one in Profile).')
       : 'Disconnected. Solo & Online play works with no wallet.';
+    if ($('gc-status')) {
+      $('gc-status').innerHTML = p && p.clan
+        ? `Active squad: <b>[${esc(p.clan)}]</b> · Bounty streak: <b>${p.bounty_streak || 0}d</b> (${p.bounties_done || 0} completed)`
+        : 'Not in a clan yet. Create or join a 2–5 letter squad tag below!';
+    }
     $('gw-adena').disabled = !w.hasAdena;
     $('gw-adena').title = w.hasAdena ? '' : 'Adena extension not detected (Guest Wallet is active automatically)';
     prefillDraftFromLocal();
     paintSwatches();
     paintTrophies();
+    paintBounty();
     paintSyncBtn();
   }
 
@@ -127,6 +151,7 @@ export function initGnoUi(hooks) {
     $('gp-secondary').value = p.secondary;
     hooks.applyProfile({ callsign: p.callsign, color: p.color, primary: p.primary, secondary: p.secondary });
     paintSwatches();
+    paintBounty();
   }
 
   async function loadBoards(force = false) {
@@ -140,17 +165,36 @@ export function initGnoUi(hooks) {
         filter ? fetchLeaderboard(filter) : Promise.resolve(null),
       ]);
       lastCatalog = ov.catalog || null;
+      lastDailyBounty = ov.daily_bounty || lastDailyBounty;
+      paintBounty();
+
       if ($('gno-overview')) {
-        $('gno-overview').innerHTML = `<span><b>${ov.players}</b> PLAYERS</span><span><b>${ov.matches}</b> MATCHES</span><span><b>${ov.trophies}</b> TROPHIES MINTED</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> WAGERED</span>`;
+        $('gno-overview').innerHTML = `<span><b>${ov.players}</b> Players</span><span><b>${ov.clans_count ?? 0}</b> Clans</span><span><b>${ov.matches}</b> Matches</span><span><b>${ov.trophies}</b> Trophies</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> Wagered</span>`;
       }
+
+      if ($('clans-body')) {
+        const clans = ov.clans || [];
+        const myClan = getWalletState().profile?.clan || '';
+        $('clans-body').innerHTML = clans.length
+          ? clans.map(c => `<div class="lb-row">
+              <span>#${c.rank}</span>
+              <i class="dot" style="background:${myClan === c.tag ? '#23824a' : '#ffc629'}"></i>
+              <b><span class="clan-tag">[${esc(c.tag)}]</span> ${esc(c.name)}</b>
+              <em>${c.members} mbr${c.members > 1 ? 's' : ''}</em>
+              <span>${c.total_elo} ELO</span>
+              ${myClan === c.tag ? '<span>Joined ✓</span>' : `<button type="button" class="mini" data-join-clan="${esc(c.tag)}">Join</button>`}
+            </div>`).join('')
+          : 'No clans registered yet. Create the first [TAG] above!';
+      }
+
       const lb = filteredLb || ov.leaderboard || [];
       $('lb-body').innerHTML = lb.length
-        ? lb.slice(0, 12).map(r => `<div class="lb-row"><span>#${r.rank}</span><i class="dot" style="background:${esc(r.color)}"></i><b>${r.verified ? '✓ ' : ''}${esc(r.callsign)}</b><em>${esc(r.tier)}</em><span>${r.rating}</span><span>${r.wins}W/${r.matches}M</span></div>`).join('')
+        ? lb.slice(0, 12).map(r => `<div class="lb-row"><span>#${r.rank}</span><i class="dot" style="background:${esc(r.color)}"></i><b>${r.clan ? `<span class="clan-tag">[${esc(r.clan)}]</span>` : ''}${r.verified ? '✓ ' : ''}${esc(r.callsign)}</b><em>${esc(r.tier)}</em><span>${r.rating}</span><span>${r.wins}W/${r.matches}M</span></div>`).join('')
         : 'No matches recorded on this board yet.';
       const rm = ov.recent_matches || [];
       if ($('lb-matches')) {
         $('lb-matches').innerHTML = rm.length
-          ? rm.slice(0, 6).map(m => `<div class="lb-row"><span>#${m.id}</span><i class="dot" style="background:${m.won ? '#2563eb' : '#9ca3af'}"></i><b>${esc(m.callsign)}</b><em>${esc(m.map.toUpperCase())}·${esc(m.mode.toUpperCase())}</em><span>${m.kills}K/${m.deaths}D</span><span>${m.won ? 'WIN' : 'LOSS'} (${m.delta >= 0 ? '+' : ''}${m.delta})</span></div>`).join('')
+          ? rm.slice(0, 6).map(m => `<div class="lb-row"><span>#${m.id}</span><i class="dot" style="background:${m.won ? '#23824a' : '#9ca3af'}"></i><b>${esc(m.callsign)}</b><em>${esc(m.map.toUpperCase())}·${esc(m.mode.toUpperCase())}</em><span>${m.kills}K/${m.deaths}D</span><span>${m.won ? 'WIN' : 'LOSS'} (${m.delta >= 0 ? '+' : ''}${m.delta})</span></div>`).join('')
           : 'No recent matches yet.';
       }
       const wg = ov.wagers || [];
@@ -158,14 +202,14 @@ export function initGnoUi(hooks) {
       $('wg-body').innerHTML = wg.length
         ? wg.slice(0, 8).map(w => {
           const joined = w.participants.includes(me);
-          const playBtn = w.status === 'OPEN' ? `<button class="mini" data-wg="play" data-room="${esc(w.room)}" data-map="${esc(w.map)}" data-mode="${esc(w.mode)}">PLAY ROOM →</button>` : '';
+          const playBtn = w.status === 'OPEN' ? `<button class="mini" data-wg="play" data-room="${esc(w.room)}" data-map="${esc(w.map)}" data-mode="${esc(w.mode)}">Play room →</button>` : '';
           const acts = w.status !== 'OPEN' ? '' : [
             playBtn,
-            !joined && w.participants.length < w.max_players ? `<button class="mini" data-wg="join" data-id="${w.id}" data-stake="${w.stake}" data-room="${esc(w.room)}">JOIN (${esc(formatGnot(w.stake))})</button>` : '',
-            joined && w.participants.length > 1 ? w.participants.filter(a => a !== me).map(a => `<button class="mini" data-wg="win" data-id="${w.id}" data-a="${a}">${esc(shortAddr(a))} WON</button>`).join('') + `<button class="mini" data-wg="win" data-id="${w.id}" data-a="${me}">I WON</button>` : '',
-            joined ? `<button class="mini red" data-wg="cancel" data-id="${w.id}">CANCEL / REFUND</button>` : '',
+            !joined && w.participants.length < w.max_players ? `<button class="mini" data-wg="join" data-id="${w.id}" data-stake="${w.stake}" data-room="${esc(w.room)}">Join (${esc(formatGnot(w.stake))})</button>` : '',
+            joined && w.participants.length > 1 ? w.participants.filter(a => a !== me).map(a => `<button class="mini" data-wg="win" data-id="${w.id}" data-a="${a}">${esc(shortAddr(a))} won</button>`).join('') + `<button class="mini" data-wg="win" data-id="${w.id}" data-a="${me}">I won</button>` : '',
+            joined ? `<button class="mini red" data-wg="cancel" data-id="${w.id}">Cancel / refund</button>` : '',
           ].join('');
-          return `<div class="wg-row"><b>#${w.id} · ROOM ${esc(w.room)}</b> (${esc(w.map.toUpperCase())} · ${esc(w.mode.toUpperCase())}) · stake ${esc(formatGnot(w.stake))} · pot <b>${esc(formatGnot(w.pool))}</b> · ${w.participants.length}/${w.max_players} players · <b>${esc(w.status)}</b><div>${acts}</div></div>`;
+          return `<div class="wg-row"><b>#${w.id} · Room ${esc(w.room)}</b> (${esc(w.map.toUpperCase())} · ${esc(w.mode.toUpperCase())}) · stake ${esc(formatGnot(w.stake))} · pot <b>${esc(formatGnot(w.pool))}</b> · ${w.participants.length}/${w.max_players} players · <b>${esc(w.status)}</b><div>${acts}</div></div>`;
         }).join('')
         : 'No wager rooms yet. Create one above!';
     } catch (e) {
@@ -271,8 +315,54 @@ export function initGnoUi(hooks) {
       const addr = await resolveCallsignOnChain(q);
       if (!addr) { $('gp-lookup-out').textContent = `Callsign "${q}" is available (unclaimed)!`; return; }
       const prof = await fetchProfile(addr);
-      $('gp-lookup-out').textContent = `${prof.callsign} → ${shortAddr(addr)} · ${prof.tier} ${prof.rating} ELO · ${prof.wins}W/${prof.matches}M · ${prof.badges.length} trophies`;
+      const clanStr = prof.clan ? `[${prof.clan}] ` : '';
+      $('gp-lookup-out').textContent = `${clanStr}${prof.callsign} → ${shortAddr(addr)} · ${prof.tier} ${prof.rating} ELO · ${prof.wins}W/${prof.matches}M · ${prof.badges.length} trophies`;
     });
+  }
+
+  // ---- Clan wiring
+  if ($('gc-create')) {
+    $('gc-create').onclick = (e) => busy(e.currentTarget, async () => {
+      const tag = ($('gc-tag').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const name = ($('gc-name').value || '').trim();
+      if (tag.length < 2 || tag.length > 5) throw new Error('Clan tag must be 2–5 letters or digits.');
+      if (name.length < 2 || name.length > 24) throw new Error('Clan name must be 2–24 characters.');
+      $('gc-tag').value = tag;
+      msg(`Registering clan [${tag}] on-chain…`);
+      await createClanOnChain({ tag, name });
+      msg(`Clan [${tag}] created ✓`);
+      loadBoards(true);
+    });
+  }
+  if ($('gc-join')) {
+    $('gc-join').onclick = (e) => busy(e.currentTarget, async () => {
+      const tag = ($('gc-join-tag').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (tag.length < 2) throw new Error('Enter a 2–5 character clan tag to join.');
+      msg(`Joining clan [${tag}]…`);
+      await joinClanOnChain(tag);
+      msg(`Joined clan [${tag}] ✓`);
+      loadBoards(true);
+    });
+  }
+  if ($('gc-leave')) {
+    $('gc-leave').onclick = (e) => busy(e.currentTarget, async () => {
+      msg('Leaving current clan…');
+      await leaveClanOnChain();
+      msg('Left clan ✓');
+      loadBoards(true);
+    });
+  }
+  if ($('clans-body')) {
+    $('clans-body').onclick = (e) => {
+      const b = e.target.closest('[data-join-clan]'); if (!b) return;
+      const tag = b.dataset.joinClan;
+      busy(b, async () => {
+        msg(`Joining clan [${tag}]…`);
+        await joinClanOnChain(tag);
+        msg(`Joined clan [${tag}] ✓`);
+        loadBoards(true);
+      });
+    };
   }
 
   $('lb-reload').onclick = () => loadBoards(true);
@@ -280,7 +370,7 @@ export function initGnoUi(hooks) {
 
   $('wg-create').onclick = (e) => busy(e.currentTarget, async () => {
     const sel = hooks.getSelection();
-    if (!CHAIN_OK(sel.map, sel.mode)) { msg('Wagers run on the four classic maps in FFA, TDM, CTF or Plant. Pick one on the Play screen first.'); return; }
+    if (!CHAIN_OK(sel.map, sel.mode)) { msg('Pick a valid Arena & Mode on the Play screen first.', true); return; }
     let room = (($('wg-room') && $('wg-room').value) || sel.room || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
     if (!room || room.length < 2) room = genRoomCode();
     if ($('wg-room')) $('wg-room').value = room;
@@ -289,7 +379,7 @@ export function initGnoUi(hooks) {
     const stakeGnot = +$('wg-stake').value || 1;
     msg(`Escrowing ${stakeGnot} GNOT for room ${room}…`);
     await createWagerRoomOnChain({ roomCode: room, map: sel.map, mode: sel.mode, maxPlayers, stakeGnot });
-    msg(`Wager room ${room} live on-chain ✓ Click PLAY ROOM → below to enter!`);
+    msg(`Wager room ${room} live on-chain ✓ Click Play room → below to enter!`);
     loadBoards(true);
   });
 
@@ -341,7 +431,6 @@ export function initGnoUi(hooks) {
   return {
     async onMatchEnd(res, game) {
       if (!store.get('gnoAuto', true)) return;
-      // the deployed contract only knows the classic maps and modes, and would reject anything else
       if (!CHAIN_OK(res.map, res.mode)) return;
       const say = (t, c) => game && game.hud && game.hud.feedText(t, c);
       let w = getWalletState();
@@ -353,14 +442,21 @@ export function initGnoUi(hooks) {
         const q = getQueue();
         q.push(res);
         setQueue(q);
-        say('Match saved to GNO.LAND queue (fund Guest Wallet to sync on-chain)', '#2563eb');
+        say('Match saved to Gno.land queue (fund Guest Wallet to sync on-chain)', '#2a6fdb');
         return;
       }
-      say('Recording match on Gno.land (onyx-1)…', '#2563eb');
+      say('Recording match on Gno.land (onyx-1)…', '#2a6fdb');
       try {
-        await recordMatchOnChain(res);
+        const out = await recordMatchOnChain(res);
+        let bountyMsg = '';
+        try {
+          // rawReturn holds GnoVM string response if returned; refreshWalletStatus already updated profile
+          if (out && out.rawReturn && out.rawReturn.includes('"bounty_completed":true')) {
+            bountyMsg = ' · Daily Bounty ✓';
+          }
+        } catch { }
         const p = getWalletState().profile;
-        say(`Recorded on-chain ✓ ${p ? p.tier + ' ' + p.rating + ' ELO' : ''}`, '#16a34a');
+        say(`Recorded on-chain ✓ ${p ? p.tier + ' ' + p.rating + ' ELO' : ''}${bountyMsg}`, '#23824a');
         await adoptProfile();
         paintWallet();
         loadBoards(true);

@@ -10,7 +10,7 @@ import { STAIR_LOG } from '../mapkit.js';
 export const MAPS = { garden, desk, maple, sunstone, drill, saltworks };
 export const MAP_LIST = [garden.info, desk.info, maple.info, sunstone.info, drill.info, saltworks.info];
 
-// maps that came with the first release (and the only ones the deployed on-chain leaderboard accepts)
+// All 6 maps (Garden, Desk, Maple, Sunstone, Drill, Saltworks) are supported on-chain in emerge v2
 export const CLASSIC_MAPS = ['maple', 'sunstone', 'drill', 'saltworks'];
 // maps with capture zones, for TAKEOVER
 export const ZONE_MAPS = ['garden', 'desk'];

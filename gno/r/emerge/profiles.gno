@@ -40,8 +40,12 @@ type PlayerProfile struct {
 	MapKills   map[string]int
 	ModeWins   map[string]int
 	ModeKills  map[string]int
-	Badges     []string // unlocked achievement keys
-	TokenIDs   []string // minted GRC721 token IDs
+	Badges        []string // unlocked achievement keys
+	TokenIDs      []string // minted GRC721 token IDs
+	ClanTag       string   // 2-5 char uppercase clan tag (optional)
+	BountiesDone  int
+	BountyStreak  int
+	LastBountyDay int
 }
 
 var (

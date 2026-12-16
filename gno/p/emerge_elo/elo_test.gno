@@ -52,6 +52,18 @@ func TestValidation(t *testing.T) {
 	if err := ValidateMatchStats("maple", "ffa", 20, 8, 7, 2250); err != nil {
 		t.Fatalf("valid match stats rejected: %v", err)
 	}
+	if err := ValidateMatchStats("garden", "zones", 14, 5, 6, 1500); err != nil {
+		t.Fatalf("garden/zones match stats rejected: %v", err)
+	}
+	if err := ValidateMatchStats("desk", "tdm", 10, 3, 4, 1000); err != nil {
+		t.Fatalf("desk/tdm match stats rejected: %v", err)
+	}
+	if err := ValidateClanTag("HOP9"); err != nil || ValidateClanTag("bad") == nil || ValidateClanTag("A") == nil {
+		t.Fatalf("clan tag validation failed")
+	}
+	if err := ValidateClanName("Emerald Squad"); err != nil || ValidateClanName("x") == nil {
+		t.Fatalf("clan name validation failed")
+	}
 	if err := ValidateMatchStats("maple", "ffa", 5, 2, 9, 500); err == nil {
 		t.Fatalf("streak > kills must be rejected")
 	}

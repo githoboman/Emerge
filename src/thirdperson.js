@@ -72,7 +72,7 @@ export class ThirdPerson {
     const g = this.g, L = g.local, av = L.avatar; if (!this.on || !av) return;
     const a = g.acc / (1 / 120), pos = [0, 1, 2].map(i => L.prevPos[i] + (L.ms.pos[i] - L.prevPos[i]) * a);
     pos[1] += g.view.step;                                                // same stair smoothing as the camera
-    av.update(dt, { pos, yaw: L.yaw, pitch: L.pitch, vel: L.ms.vel, crouched: L.ms.crouching, airborne: !L.ms.onGround, sliding: L.ms.sliding, zip: !!L.zip, alive: L.alive, weapon: L.weapon, reload: g.time < L.reloadUntil });
+    av.update(dt, { pos, yaw: L.yaw, pitch: L.pitch, vel: L.ms.vel, crouched: L.ms.crouching, airborne: !L.ms.onGround, sliding: L.ms.sliding, zip: !!L.zip, alive: L.alive, weapon: L.weapon, aim: g.view.ads > 0.3 || g.input.mouseL, reload: g.time < L.reloadUntil });
     av.tag.visible = false; av.setDetail(g.settings.quality === 'low' ? 1 : 2);
     if (L.alive && (this.dist < 0.75 || g.scoped || (g.view.ads > 0.6 && WEAPONS[L.weapon].scope))) av.root.visible = false;   // too close: don't fill the screen with fur
     // a cross where the shot would really land when cover is in the way

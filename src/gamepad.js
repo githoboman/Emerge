@@ -191,6 +191,7 @@ export function pollGamepad(game, settings, dt, hooks) {
   // Right stick look
   const padSens = settings.padSens ?? 1;
   if (sx !== 0 || sy !== 0) {
+    inp.direct = true;
     inp.dx += sx * Math.abs(sx) * LOOK_SPEED * dt * padSens;
     inp.dy += sy * Math.abs(sy) * LOOK_SPEED * dt * padSens;
   }
@@ -198,6 +199,7 @@ export function pollGamepad(game, settings, dt, hooks) {
   // Triggers: RT (7) = fire, LT (6) = ADS
   if (down(7)) {
     if (!padMouseL) inp.clickL = true;
+    inp.direct = true;
     inp.mouseL = true;
     padMouseL = true;
   } else if (padMouseL) {

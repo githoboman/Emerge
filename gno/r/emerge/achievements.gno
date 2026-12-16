@@ -49,7 +49,7 @@ var achievementCatalog = []AchievementSpec{
 	{
 		Key:       "tactician",
 		Name:      "Demolition Tactician",
-		Desc:      "Win an objective match in Plant & Defuse or Capture the Flag",
+		Desc:      "Win an objective match in Takeover, Plant & Defuse, or Capture the Flag",
 		SkinName:  "Plasma Cyan",
 		SkinColor: "#00bbf9",
 	},
@@ -173,7 +173,7 @@ func checkAndMintAchievements(p *PlayerProfile, mode string, matchKills, bestStr
 	tryUnlock("rampage", bestStreak >= 5 || p.BestStreak >= 5)
 	tryUnlock("victor", won || p.Wins >= 1)
 	tryUnlock("sharpshooter", matchKills >= 15 || p.Kills >= 50)
-	tryUnlock("tactician", won && (mode == "plant" || mode == "ctf"))
+	tryUnlock("tactician", won && (mode == "plant" || mode == "ctf" || mode == "zones"))
 	tryUnlock("veteran", p.Matches >= 5 || p.Rating >= 1100)
 
 	return unlocked
