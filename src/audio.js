@@ -12,6 +12,8 @@ export function initAudio() {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch { ctx = null; }
 }
+// the music engine plays through the same output
+export function audioOut() { return ctx ? { ctx, master, noiseBuf } : null; }
 export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
 
 let listener = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -140,6 +142,10 @@ export const sfx = {
     const d = spatial(pos, 160); if (!d) return; const t = ctx.currentTime;
     noiseBurst(d, t, 1.6, 300, 0.5, 1.6, 'lowpass'); noiseBurst(d, t, 0.5, 1200, 0.6, 0.8); tone(d, t, 1.2, 70, 20, 1.2, 'triangle');
   },
+  zip(pos) { const d = spatial(pos, 35); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.9, 2600, 2.5, 0.3); tone(d, t, 0.8, 260, 720, 0.14, 'sawtooth'); },
+  pickup(pos, big) { const d = spatial(pos, 30); if (!d) return; const t = ctx.currentTime; (big ? [523, 784, 1046, 1568] : [784, 1175]).forEach((f, i) => tone(d, t + i * 0.06, 0.18, f, f, 0.2, 'triangle')); },
+  zone(good) { const d = spatial(null); if (!d) return; const t = ctx.currentTime; (good ? [392, 523, 659, 784] : [440, 349, 277]).forEach((f, i) => tone(d, t + i * 0.08, 0.26, f, f, 0.17, 'triangle')); },
+  ui() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.05, 620, 880, 0.08, 'triangle'); },
   tick() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.06, 880, 880, 0.2, 'sine'); },
   go() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.3, 1320, 1320, 0.25, 'sine'); },
 };

@@ -2,10 +2,11 @@
 // Teammates always show; enemies only while you can actually see them (then linger ~1s);
 // teammates' death spots are marked until they respawn.
 import { TEAMS } from './modes.js';
+import { PICKUPS } from './interact.js';
 
 const $ = (id) => document.getElementById(id);
 const SCALE = 6;          // image pixels per metre
-const MINI_RANGE = 34;    // metres from centre to minimap edge
+const MINI_RANGE = 38;    // metres from centre to minimap edge
 
 export class Minimap {
   constructor(game) {
@@ -33,14 +34,14 @@ export class Minimap {
     c.width = Math.ceil((maxX - minX) * SCALE); c.height = Math.ceil((maxZ - minZ) * SCALE);
     const g = c.getContext('2d');
     const desert = this.g.mapId === 'sunstone';
-    g.fillStyle = desert ? '#ead9b4' : this.g.mapId === 'drill' ? '#dcdcd8' : '#dfe6d2'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = this.g.map.mmGround ? this.g.map.mmGround : desert ? '#ead9b4' : this.g.mapId === 'drill' ? '#dcdcd8' : '#dfe6d2'; g.fillRect(0, 0, c.width, c.height);
     const sorted = boxes.filter(b => b.tag !== 'invisible').sort((a, b) => a.max[1] - b.max[1]);
     for (const b of sorted) {
       const h = b.max[1];
       if (h < 0.2) continue;
       const x = (b.min[0] - minX) * SCALE, y = (b.min[2] - minZ) * SCALE;
       const w = (b.max[0] - b.min[0]) * SCALE, d = (b.max[2] - b.min[2]) * SCALE;
-      g.fillStyle = h < 1.4 ? '#a9a497' : h < 3 ? '#6d6a61' : h < 4.6 ? '#3c3a35' : '#1e1d1a';
+      g.fillStyle = this.g.map.mmGround ? (h < 1.4 ? 'rgba(40,36,30,0.22)' : h < 3.2 ? '#8d7a5c' : h < 5 ? '#6a5740' : '#463828') : h < 1.4 ? '#a9a497' : h < 3 ? '#6d6a61' : h < 4.6 ? '#3c3a35' : '#1e1d1a';
       g.fillRect(x, y, Math.max(1, w), Math.max(1, d));
     }
     // grid for readability
@@ -100,6 +101,8 @@ export class Minimap {
       else if ((this.spotted.get(o.id) || 0) > g.time) out.push({ kind: 'enemy', x: p[0], z: p[2], color: g.teams && o.team ? TEAMS[o.team].color : '#ff3b30', fade: Math.min(1, (this.spotted.get(o.id) - g.time) / 0.4) });
     }
     for (const d of this.deaths) out.push({ kind: 'dead', x: d.pos[0], z: d.pos[2], color: d.team ? TEAMS[d.team].color : '#111' });
+    if (g.inter.active) for (const it of g.inter.items) if (g.inter.ready(it)) out.unshift({ kind: 'item', x: it.pos[0], z: it.pos[2], color: PICKUPS[it.kind].color, big: it.kind === 'amp' });
+    if (g.zones) for (const z of g.zones.zones) out.unshift({ kind: 'zone', x: z.pos[0], z: z.pos[2], r: z.r, id: z.id, color: z.owner ? TEAMS[z.owner].color : '#ffffff', hot: z.A > 0 && z.B > 0 && Math.floor(g.time * 4) % 2 === 0 });
     if (g.flags) for (const t of ['A', 'B']) { const f = g.flags[t]; out.push({ kind: 'flag', x: f.pos[0], z: f.pos[2], color: TEAMS[t].color, state: f.state }); }
     if (g.plant && g.map.plant) {
       const P = g.plant;
@@ -111,7 +114,7 @@ export class Minimap {
     return out;
   }
 
-  _drawMarker(c, m, px, py, s = 1, rot = 0) {
+  _drawMarker(c, m, px, py, s = 1, rot = 0, ppm = 4) {
     c.save(); c.translate(px, py);
     c.lineWidth = 2 * s; c.strokeStyle = '#111';
     if (m.kind === 'ally') {
@@ -124,6 +127,12 @@ export class Minimap {
       c.rotate(-rot);
       c.strokeStyle = '#111'; c.lineWidth = 5 * s; c.beginPath(); c.moveTo(-5 * s, -5 * s); c.lineTo(5 * s, 5 * s); c.moveTo(5 * s, -5 * s); c.lineTo(-5 * s, 5 * s); c.stroke();
       c.strokeStyle = m.color; c.lineWidth = 2.5 * s; c.stroke();
+    } else if (m.kind === 'item') {
+      c.fillStyle = m.color; c.lineWidth = 1.5 * s; const k = (m.big ? 5 : 3.5) * s; c.beginPath(); c.moveTo(0, -k); c.lineTo(k, 0); c.lineTo(0, k); c.lineTo(-k, 0); c.closePath(); c.fill(); c.stroke();
+    } else if (m.kind === 'zone') {
+      c.rotate(-rot); c.globalAlpha = m.hot ? 0.75 : 0.42; c.fillStyle = m.color; c.beginPath(); c.arc(0, 0, m.r * ppm, 0, 6.283); c.fill();
+      c.globalAlpha = 1; c.strokeStyle = m.color; c.lineWidth = 2 * s; c.stroke();
+      c.fillStyle = '#141822'; c.beginPath(); c.arc(0, 0, 8 * s, 0, 6.283); c.fill(); c.fillStyle = '#fff'; c.font = `${Math.round(10 * s)}px "Bowlby One", Archivo, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(m.id, 0, 0.5 * s);
     } else if (m.kind === 'site') {
       c.rotate(-rot);
       c.globalAlpha = 0.9; c.fillStyle = m.hot ? '#ff3b30' : '#ffd60a';
@@ -167,7 +176,7 @@ export class Minimap {
     c.save();
     c.translate(w / 2, h / 2); c.rotate(rot);
     c.drawImage(this.img, (B.minX - me[0]) * ppm, (B.minZ - me[2]) * ppm, this.img.width / SCALE * ppm, this.img.height / SCALE * ppm);
-    for (const m of this._markers()) this._drawMarker(c, m, (m.x - me[0]) * ppm, (m.z - me[2]) * ppm, 1, rot);
+    for (const m of this._markers()) this._drawMarker(c, m, (m.x - me[0]) * ppm, (m.z - me[2]) * ppm, 1, rot, ppm);
     c.restore();
     // ring of "north" for orientation
     c.save(); c.translate(w / 2, h / 2); c.rotate(rot);
@@ -187,7 +196,7 @@ export class Minimap {
     c.clearRect(0, 0, w, h);
     c.drawImage(this.img, ox, oy, mw * ppm, mh * ppm);
     const s = Math.max(1, ppm / 8);
-    for (const m of this._markers()) this._drawMarker(c, m, ox + (m.x - B.minX) * ppm, oy + (m.z - B.minZ) * ppm, s, 0);
+    for (const m of this._markers()) this._drawMarker(c, m, ox + (m.x - B.minX) * ppm, oy + (m.z - B.minZ) * ppm, s, 0, ppm);
     const L = g.local;
     if (L.alive) this._selfArrow(c, ox + (L.ms.pos[0] - B.minX) * ppm, oy + (L.ms.pos[2] - B.minZ) * ppm, -g.view.yaw, s);
   }

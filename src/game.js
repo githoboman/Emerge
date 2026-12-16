@@ -2,13 +2,17 @@
 import * as THREE from 'three';
 import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
-import { buildMap, PLANT_MAPS } from './maps/index.js';
+import { buildMap, PLANT_MAPS, ZONE_MAPS } from './maps/index.js';
+import { Interactions, PICKUPS, AMP, puffDefs } from './interact.js';
+import { Takeover } from './takeover.js';
+import { Toys } from './toys.js';
+import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
 import { Breakables } from './breakables.js';
 import { MODES, TEAMS, FLAG, other, resolveRules } from './modes.js';
 import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
-import { ViewModel } from './viewmodel.js';
+import { ViewModel, setHands } from './viewmodel.js';
 import { Effects } from './effects.js';
 import { Hud } from './hud.js';
 import { sfx, setListener } from './audio.js';
@@ -20,6 +24,9 @@ import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
 
 const now = () => performance.now() / 1000;
+// some modes need things only certain maps have
+export const mapFor = (mode, map) => (MODES[mode].plant && !PLANT_MAPS.includes(map)) ? PLANT_MAPS[0] : (MODES[mode].zones && !ZONE_MAPS.includes(map)) ? ZONE_MAPS[0] : map;
+const PUFF = { radius: 5.6, damage: 120, push: 17 };
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export class Game {
@@ -41,9 +48,9 @@ export class Game {
     this.acc = 0;
     this.input = { keys: new Set(), pressed: new Set(), mouseL: false, mouseR: false, clickL: false, dx: 0, dy: 0 };
     this.view = { yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, shake: 0, land: 0, roll: 0, fovKick: 0, ads: 0, step: 0 };
-    this.mapId = opts.map || 'maple';
+    this.mapId = opts.map || 'garden';
     this.mode = MODES[opts.mode] ? opts.mode : 'ffa';
-    if (MODES[this.mode].plant && !PLANT_MAPS.includes(this.mapId)) this.mapId = PLANT_MAPS[0];
+    this.mapId = mapFor(this.mode, this.mapId);
     this._builtMap = this.mapId;
     this.teamScore = { A: 0, B: 0 };
     this.rules = resolveRules(this.mode, opts.rules);
@@ -61,13 +68,15 @@ export class Game {
     this._applyEnv();
     this._initFlags();
     this.vm = new ViewModel(opts.color, renderer);
+    { const c = CHARACTERS[charOf(opts.char)]; setHands(c.hand, c.sleeve); }
     this.hud = new Hud();
     this.minimap = new Minimap(this);
-    this.brk = new Breakables(this, this.map.breakables);
+    this._makeProps();
 
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
+    this.zones = this._makeZones();
     this.panelOpen = null;
-    this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, isLocal: true, owner: this.selfId });
+    this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, char: opts.char, isLocal: true, owner: this.selfId });
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
     this.spawn(this.local);
@@ -75,6 +84,33 @@ export class Game {
     this.onResize();
     this._prewarm();
   }
+
+  // breakables (blast doors, glass, puffballs), ziplines + pickups, and loose toys
+  _makeProps() {
+    if (this.brk) { this.brk.dispose(); this.inter.dispose(); this.toys.dispose(); }
+    const defs = [...(this.map.breakables || []), ...puffDefs(this.map, this.world)];
+    if (this.map.puffs) this.world.build();
+    this.brk = new Breakables(this, defs);
+    this.inter = new Interactions(this);
+    if (this.settings.quality === 'low') this.scene.traverse(o => { if (o.name === 'grass' && o.isInstancedMesh && !o.userData.thin) { o.userData.thin = true; o.count = Math.ceil(o.count * 0.45); } });
+    this.toys = new Toys(this.settings.quality === 'low' ? { map: {} } : this);
+  }
+  _makeZones() { return MODES[this.mode].zones && this.map.zones ? new Takeover(this) : null; }
+  _newAvatar(p) {
+    const vis = p.avatar ? p.avatar.root.visible : false;
+    if (p.avatar) p.avatar.dispose(this.scene);
+    p.avatar = new Avatar(this.displayColor(p), p.name, p.char);
+    p.avatar.root.visible = vis; this.scene.add(p.avatar.root);
+  }
+  // how intense things are right now, for the music
+  heat() {
+    const L = this.local, t = this.time; if (this.match.phase === 'end') return 0.15;
+    let h = this.match.phase === 'play' ? 0.28 : 0.1;
+    if (t - (L.lastShotT ?? -9) < 4 || t - L.lastHurt < 5) h = 0.75;
+    if (this.amped(L) || L.streak >= 3 || (this.match.phase === 'play' && this.match.roundTime && this.match.t < 30)) h = Math.max(h, 0.95);
+    return h;
+  }
+  amped(p) { return (p.ampUntil || 0) > this.time; }
 
   // Compile every shader and upload every texture now, so the first shot, explosion,
   // blink or scope-in doesn't hitch mid-fight.
@@ -150,6 +186,8 @@ export class Game {
     this.scene.fog.color.set(e.fog);
     this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround);
     this.sun.color.set(e.sun); this.sun.intensity = e.sunI;
+    this.scene.fog.near = e.fogNear || 45; this.scene.fog.far = e.fogFar || 140; this.hemi.intensity = e.hemiI || 1.25; u.disc.value = e.sunDisc ?? 1;
+    if (this.effects) this.effects.cloudMat.opacity = e.cloudAlpha ?? 0.85;
     if (this.effects) this.effects.setAmbient(e.ambient || null, e.cloud || '#ffffff');
   }
 
@@ -158,13 +196,7 @@ export class Game {
     if (!team || p.team === team) return;
     const had = p.team;
     p.team = team;
-    if (p.avatar) {
-      const vis = p.avatar.root.visible;
-      p.avatar.dispose(this.scene);
-      p.avatar = new Avatar(this.displayColor(p), p.name);
-      p.avatar.root.visible = vis;
-      this.scene.add(p.avatar.root);
-    }
+    if (p.avatar) this._newAvatar(p);
     if (p.isLocal && had && this.teams) this.hud.announce(`YOU ARE ${TEAMS[team].name}`, 'Team changed');
     if (this.simulatedHere(p) && had && this.teams && p.alive && !p.afk) this.spawn(p);
   }
@@ -300,7 +332,7 @@ export class Game {
     const mapChanged = mapId !== this.mapId;
     const modeChanged = mode !== this.mode;
     this.mode = MODES[mode] ? mode : 'ffa';
-    if (MODES[this.mode].plant && !PLANT_MAPS.includes(mapId)) mapId = PLANT_MAPS[0];
+    mapId = mapFor(this.mode, mapId);
     this.mapId = mapId;
     const mapChanged2 = mapChanged || mapId !== this._builtMap;
     if (rules || modeChanged) this.rules = resolveRules(this.mode, rules);
@@ -309,14 +341,15 @@ export class Game {
       this.scene.remove(this.map.group);
       this.map.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
       this.world = new World();
-      this.brk.dispose();
       this.map = buildMap(this.mapId, this.world, this.scene);
       this._applyEnv();
       this.effects.clearHoles();
       this.minimap.rebuild();
-      this.brk = new Breakables(this, this.map.breakables);
+      this._makeProps();
     }
-    for (const b of this.bots) { b.path = []; b.pi = 0; b.target = null; }
+    for (const b of this.bots) { b.path = []; b.pi = 0; b.target = null; b.zone = null; b.spot = null; }
+    if (this.zones) this.zones.dispose();
+    this.zones = this._makeZones();
     if (this.plant) { this.plant.dispose(); this.plant = null; }
     if (MODES[this.mode].plant && this.map.plant) this.plant = new PlantMode(this);
     if (this.isHost) this.brk.resetAll();
@@ -335,20 +368,20 @@ export class Game {
   setTeamNull(p) {
     if (!p.team) return;
     p.team = null;
-    if (p.avatar) { const vis = p.avatar.root.visible; p.avatar.dispose(this.scene); p.avatar = new Avatar(p.color, p.name); p.avatar.root.visible = vis; this.scene.add(p.avatar.root); }
+    if (p.avatar) this._newAvatar(p);
   }
 
   // ---------------------------------------------------------------- scene
   _setupScene() {
     const scene = this.scene = new THREE.Scene();
     scene.fog = new THREE.Fog('#cfe6ff', 45, 140);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), new THREE.ShaderMaterial({
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color('#3d8bff') }, mid: { value: new THREE.Color('#9fd0ff') }, bot: { value: new THREE.Color('#e6f2ff') }, sun: { value: new THREE.Vector3(0.45, 0.7, 0.35).normalize() } },
+      uniforms: { disc: { value: 1 }, top: { value: new THREE.Color('#3d8bff') }, mid: { value: new THREE.Color('#9fd0ff') }, bot: { value: new THREE.Color('#e6f2ff') }, sun: { value: new THREE.Vector3(0.45, 0.7, 0.35).normalize() } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; varying vec3 vP;
+      fragmentShader: `uniform float disc; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sun; varying vec3 vP;
         void main(){ float h = vP.y; vec3 c = h > 0.0 ? mix(mid, top, pow(h, 0.6)) : mix(mid, bot, min(1.0, -h*4.0));
-        float s = max(0.0, dot(vP, sun)); c += vec3(1.0,0.9,0.7) * (pow(s, 300.0) * 2.0 + pow(s, 8.0) * 0.25);
+        float s = max(0.0, dot(vP, sun)); c += disc * vec3(1.0,0.9,0.7) * (pow(s, 300.0) * 2.0 + pow(s, 8.0) * 0.25);
         gl_FragColor = vec4(c, 1.0); }`,
     }));
     sky.frustumCulled = false;
@@ -364,7 +397,7 @@ export class Game {
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     scene.add(sun); scene.add(sun.target);
     this.sun = sun;
-    this.camera = new THREE.PerspectiveCamera(this.settings.fov || 75, 1, 0.1, 400);
+    this.camera = new THREE.PerspectiveCamera(this.settings.fov || 75, 1, 0.1, 520);
     this.camera.rotation.order = 'YXZ';
   }
 
@@ -377,9 +410,9 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- players
-  addPlayer(id, { name, color, isBot = false, isLocal = false, owner, team = null }) {
+  addPlayer(id, { name, color, char, isBot = false, isLocal = false, owner, team = null }) {
     const p = {
-      id, name, color, isBot, isLocal, owner, team,
+      id, name, color, char: charOf(char), isBot, isLocal, owner, team, zip: null, ampUntil: 0,
       ms: (isLocal || (isBot && owner === this.selfId)) ? makeMoveState([0, 0, 0]) : null,
       prevPos: [0, 0, 0], rpos: [0, -50, 0], rvel: [0, 0, 0], rc: false, rg: true, snaps: [],
       yaw: 0, pitch: 0, hp: PLAYER.maxHealth, alive: false, respawnAt: 0, protectUntil: 0,
@@ -390,9 +423,7 @@ export class Game {
       avatar: null,
     };
     if (!isLocal) {
-      p.avatar = new Avatar(this.displayColor(p), name);
-      p.avatar.root.visible = false;
-      this.scene.add(p.avatar.root);
+      this._newAvatar(p);
     }
     this.players.set(id, p);
     if (this.plant) this.plant.initPlayer(p);
@@ -418,7 +449,9 @@ export class Game {
 
   spawn(p) {
     const enemies = [...this.players.values()].filter(o => o !== p && o.alive && !o.afk && this.isEnemy(o, p));
-    const pool = p.afk ? this.map.afkSpawns : this.plant && p.team ? this.map.plant[this.plant.roleOf(p) === 'attack' ? 'attack' : 'defend'] : (this.teams && p.team ? this.map.teamSpawns[p.team] : this.map.spawns);
+    p.zip = null; p.ampUntil = 0;
+    const base = this.zones && p.team && !p.afk ? this.zones.spawnPool(p.team, this.map.teamSpawns[p.team]) : null;
+    const pool = base || (p.afk ? this.map.afkSpawns : this.plant && p.team ? this.map.plant[this.plant.roleOf(p) === 'attack' ? 'attack' : 'defend'] : (this.teams && p.team ? this.map.teamSpawns[p.team] : this.map.spawns));
     const scored = pool.map(s => {
       let d = 60;
       for (const e of enemies) {
@@ -462,7 +495,9 @@ export class Game {
       let name = BOT_NAMES.find(x => !used.has(x)) || 'Bot' + n;
       const id = this.selfId + ':b' + Math.random().toString(36).slice(2, 6);
       const color = COLORS[(n + 1) % COLORS.length];
-      const p = this.addPlayer(id, { name, color, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
+      const inUse = new Set([...this.players.values()].map(p => p.char)), free = CHAR_IDS.filter(c => !inUse.has(c)), bag = free.length ? free : CHAR_IDS;
+      const char = bag[Math.floor(Math.random() * bag.length)];
+      const p = this.addPlayer(id, { name, color, char, isBot: true, owner: this.selfId, team: this.teams ? this._pickTeam() : null });
       const bot = new Bot(this, p, this.difficulty);
       if (n % 4 === 3) bot.role = 'sniper';
       p.loadout = this._botLoadout(bot);
@@ -563,12 +598,13 @@ export class Game {
       const r = this._trace(p, eye, d);
       if (!first) first = r;
       ends.push(r.point);
+      this.toys.shot(eye, d, r.t, W.damage);
       if (n > 1 && i % 2 === 0) this.effects.tracer(from, r.point, 0.6);
       for (const l of r.layers) {   // splinters + a hole on both faces of each sheet shot through
         const pin = [r.eye[0] + r.d[0] * l.tIn, r.eye[1] + r.d[1] * l.tIn, r.eye[2] + r.d[2] * l.tIn];
         const pout = [r.eye[0] + r.d[0] * l.tOut, r.eye[1] + r.d[1] * l.tOut, r.eye[2] + r.d[2] * l.tOut];
         this.effects.impact(pin, l.normal, l.box.mat, n > 1 ? 0.4 : 0.8);
-        if (l.box.brk) { this.brk.hit(l.box, W.damage); continue; }
+        if (l.box.brk) { this.brk.hit(l.box, W.damage, p.id); continue; }
         this.effects.hole(pin, l.normal, n > 1 ? 0.6 : 0.9);
         this.effects.hole(pout, l.normal.map(v => -v), n > 1 ? 0.6 : 0.9);
         if (n === 1) this.effects.burst(pout, 4, '#d8c49a', 2.2, 0.4, r.d, 8, 0.05);
@@ -581,7 +617,7 @@ export class Game {
         h.dmg += dmg; h.head = h.head || r.head; hits.set(r.target, h);
       } else if (r.wh && r.wh.box.tag !== 'invisible') {
         this.effects.impact(r.point, r.wh.normal, r.wh.box.mat, n > 1 ? 0.5 : W.heavy || p.weapon === 'sniper' ? 1.6 : 1);
-        if (r.wh.box.brk) this.brk.hit(r.wh.box, W.damage);
+        if (r.wh.box.brk) this.brk.hit(r.wh.box, W.damage, p.id);
         else if (r.wh.box.tag !== 'angled') this.effects.hole(r.point, r.wh.normal, p.weapon === 'sniper' || W.heavy ? 1.5 : p.weapon === 'pistol' ? 0.85 : n > 1 ? 0.6 : 1);
       }
     }
@@ -689,6 +725,7 @@ export class Game {
   ownsDamage(target) { return target.isLocal || (target.isBot && target.owner === this.selfId); }
 
   applyHit(shooter, target, dmg, head, weapon) {
+    if (this.amped(shooter) && weapon !== 'knife') dmg = Math.round(dmg * AMP.mul);
     if (shooter.isLocal) { this.hud.hitmarker(head, target.hp - dmg <= 0 && this.match.phase === 'play'); sfx.hit(head); }
     if (this.ownsDamage(target)) this.damage(target, dmg, shooter.id, weapon, head, this.posOf(shooter));
     else if (this.net) this.net.send('hit', { t: target.id, a: shooter.id, d: dmg, h: head ? 1 : 0, w: weapon, p: this.posOf(shooter).map(r2) }, target.owner);
@@ -731,7 +768,7 @@ export class Game {
   onDeath(msg) {
     const v = this.players.get(msg.v);
     if (!v) return;
-    v.alive = false;
+    v.alive = false; v.zip = null; v.ampUntil = 0;
     const k = msg.k && msg.k !== msg.v ? this.players.get(msg.k) : null;
     v.deaths++; v.streak = 0; v.killedBy = k ? k.id : null;
     if (msg.p) this.effects.burst([msg.p[0], msg.p[1] + 1, msg.p[2]], 40, v.color, 5, 0.8);
@@ -800,7 +837,7 @@ export class Game {
     const spot = findFreeSpot(this.world, target, p.ms.height);
     b.dead = true; p.blink = null; p.blinkCd = BLINK.cooldown;
     if (!spot) { if (p.isLocal) this.hud.notice('BLINK BLOCKED'); return; }
-    const from = [...p.ms.pos];
+    const from = [...p.ms.pos]; p.zip = null;
     p.ms.pos[0] = spot[0]; p.ms.pos[1] = spot[1]; p.ms.pos[2] = spot[2];
     p.prevPos = [...p.ms.pos];
     p.ms.vel[1] = Math.max(p.ms.vel[1], 1.5);
@@ -874,10 +911,19 @@ export class Game {
     if (pr.pos[1] < -20) pr.dead = true;
   }
 
-  explode(pos, ownerId) {
+  // a puffball / firecracker went off
+  puffBoom(b, by) {
+    const c = b.home;
+    if (b.look === 'cracker') for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, s = 4 + Math.random() * 6; this.effects.glow.add(c, [Math.cos(a) * s, 3 + Math.random() * 6, Math.sin(a) * s], ['#ff5a5f', '#ffd23f', '#4fd1ff', '#7bdb6a'][i % 4], 0.8, 0.22, { grav: 6, drag: 1.5 }); }
+    else for (let i = 0; i < 9; i++) { const a = i * 0.7; this.effects.smoke([c[0] + Math.cos(a), c[1], c[2] + Math.sin(a)], [Math.cos(a) * 2.2, 0.8, Math.sin(a) * 2.2], '#d9c08a', 1.8, 0.9, 2.2, 0.5); }
+    this.explode(c, by, { ...PUFF, weapon: 'puff' });
+  }
+
+  explode(pos, ownerId, { radius = GRENADE.radius, damage = GRENADE.maxDamage, push: force = 14, weapon = 'grenade' } = {}) {
     this.effects.explosion(pos);
     sfx.boom(pos);
-    this.brk.blast(pos, GRENADE.radius, 260);
+    this.toys.blast(pos, radius);
+    this.brk.blast(pos, radius, 260, ownerId);
     if (this.local.alive) {
       const lp = this.local.ms.pos;
       const d = Math.hypot(lp[0] - pos[0], lp[1] + 1 - pos[1], lp[2] - pos[2]);
@@ -888,20 +934,20 @@ export class Game {
       const pp = p.ms.pos;
       const c = [pp[0], pp[1] + 0.9, pp[2]];
       const d = Math.hypot(c[0] - pos[0], c[1] - pos[1], c[2] - pos[2]);
-      if (d > GRENADE.radius) continue;
+      if (d > radius) continue;
       const src = [pos[0], pos[1] + 0.2, pos[2]];
       const visible = [pp[1] + 0.3, pp[1] + 0.9, pp[1] + 1.6].some(y => this.world.lineOfSight(src, [pp[0], y, pp[2]]));
       if (!visible && d > 3) continue;
-      const k = 1 - d / GRENADE.radius;
-      let dmg = GRENADE.maxDamage * (GRENADE.minFrac + (1 - GRENADE.minFrac) * k) * (visible ? 1 : 0.55);
+      const k = 1 - d / radius;
+      let dmg = damage * (GRENADE.minFrac + (1 - GRENADE.minFrac) * k) * (visible ? 1 : 0.55);
       if (p.id === ownerId) dmg *= GRENADE.selfDamageMul;
       // knockback (nade jumps!)
       const dir = [c[0] - pos[0], c[1] - pos[1] + 0.6, c[2] - pos[2]];
       const dl = Math.hypot(...dir) || 1;
-      const push = 14 * k;
+      const push = force * k; p.zip = null;
       p.ms.vel[0] += dir[0] / dl * push; p.ms.vel[1] += dir[1] / dl * push; p.ms.vel[2] += dir[2] / dl * push;
       p.ms.onGround = false;
-      this.damage(p, Math.round(dmg), ownerId, 'grenade', false, pos);
+      this.damage(p, Math.round(dmg), ownerId, weapon, false, pos);
     }
   }
 
@@ -934,6 +980,7 @@ export class Game {
       for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; }
       this.teamScore = { A: 0, B: 0 };
       if (this.plant) this.plant.resetMatch();
+      this.inter.reset(); if (this.zones) this.zones.reset();
       if (this.flags) for (const t of ['A', 'B']) { const f = this.flags[t]; f.state = 'home'; f.carrier = null; f.pos = [...this.map.flags[t]]; f.dropT = 0; }
       for (const p of this.players.values()) if (this.simulatedHere(p)) this.spawn(p);
       for (const pr of this.projectiles) pr.dead = true;
@@ -985,6 +1032,7 @@ export class Game {
     else if (m.phase === 'play' && !endless && m.t <= 0) this._endRound();
     else if (m.phase === 'end' && m.t <= 0) this._startWarmup();
     if (this.mode === 'ctf') this._hostFlags(dt);
+    if (this.zones) this.zones.host(dt);
     if (this.net && this.time - this.lastMatchSend > 1) this._sendMatch();
   }
 
@@ -1031,7 +1079,7 @@ export class Game {
   _setupNet() {
     const net = this.net;
     this.roomCode = this.opts.roomCode;
-    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color }, to);
+    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char }, to);
     hello();
     net.onJoin((id) => { hello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
     net.onLeave((id) => {
@@ -1045,8 +1093,9 @@ export class Game {
     net.on('hello', (d, from) => {
       if (this.kicked.has(from)) return;
       let p = this.players.get(from);
-      if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
+      if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, char: d.h, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
       else if (p.name !== d.n || p.color !== d.c) { p.name = d.n; p.color = d.c; p.avatar.setName(d.n, d.c); }
+      if (d.h && charOf(d.h) !== p.char) { p.char = charOf(d.h); this._newAvatar(p); }
       p.lastSeen = now();
     });
     net.on('st', (d, from) => {
@@ -1064,9 +1113,9 @@ export class Game {
     net.on('roster', (d, from) => {
       if (from !== this.hostId) return;
       const ids = new Set();
-      for (const [id, name, color, team] of d.bots) {
+      for (const [id, name, color, team, char] of d.bots) {
         ids.add(id);
-        if (!this.players.has(id)) this.addPlayer(id, { name, color, isBot: true, owner: from, team: team || null });
+        if (!this.players.has(id)) this.addPlayer(id, { name, color, char, isBot: true, owner: from, team: team || null });
       }
       for (const p of [...this.players.values()]) if (p.isBot && p.owner === from && !ids.has(p.id)) this.removePlayer(p.id);
       for (const [id, s] of Object.entries(d.s || {})) {
@@ -1107,6 +1156,7 @@ export class Game {
       const W = WEAPONS[d.w] || WEAPONS.rifle;
       this.effects.muzzleFlash(d.o, W.heavy || d.es ? 0.8 : 0.5);
       if (p.avatar) p.avatar.shoot();
+      { const v = [0, 1, 2].map(i => d.e[i] - d.o[i]), l = Math.hypot(...v) || 1; this.toys.shot(d.o, v.map(x => x / l), l, 20); }
       const ends = [d.e, ...(d.es || [])];
       ends.forEach((e, i) => {
         if (!d.es || i % 2 === 0) this.effects.tracer(d.o, e, d.es ? 0.6 : 1);
@@ -1166,7 +1216,12 @@ export class Game {
     net.on('brk', (d, from) => { if (from === this.hostId && !this.isHost) this.brk.onNet(d); });
     net.on('brkall', (d, from) => { if (from === this.hostId && !this.isHost) this.brk.onAll(d); });
     net.on('brksw', (d) => { if (this.isHost) this.brk.hostToggle(d.id); });
-    net.on('brkhit', (d) => { if (this.isHost) this.brk.hostDamage(d.id, Math.min(600, +d.d || 0)); });
+    net.on('brkhit', (d, from) => { if (this.isHost) this.brk.hostDamage(d.id, Math.min(600, +d.d || 0), from); });
+    net.on('tz', (d, from) => { if (from === this.hostId && this.zones && !this.isHost) this.zones.onNet(d); });
+    net.on('tzf', (d, from) => { if (from === this.hostId && this.zones && !this.isHost) this.zones.onFlip(d.z, d.o, d.t, d.by); });
+    net.on('pk', (d, from) => { if (from === this.hostId && !this.isHost) this.inter.onTake(d.i, d.id); });
+    net.on('pkall', (d, from) => { if (from === this.hostId && !this.isHost) this.inter.onAll(d); });
+    net.on('pkq', (d, from) => { if (this.isHost && d.id === from && this.inter.items[d.i]) this.inter.take(this.inter.items[d.i], from); });
     net.on('pl', (d, from) => { if (from === this.hostId && this.plant && !this.isHost) this.plant.onNet(d); });
     net.on('pinv', (d, from) => { if (from === this.hostId && this.plant && !this.isHost) this.plant.onEcon(d); });
     net.on('buy', (d, from) => { if (this.isHost && this.plant) this.plant.hostBuy(this.players.get(from), d.i); });
@@ -1239,6 +1294,8 @@ export class Game {
     this._sendMatch(); this._sendRoster(true);
     if (this.plant) { this.plant._send(); this.plant._sendEcon(); }
     if (this.brk.list.length) this.net.send('brkall', this.brk.snapshot(), to);
+    if (this.zones) this.zones.send();
+    if (this.inter.items.length) this.net.send('pkall', this.inter.snapshot(), to);
   }
   // shown in the pause menu
   netStatus() {
@@ -1253,17 +1310,17 @@ export class Game {
     this.lastRosterSend = this.time;
     const s = {};
     for (const p of this.players.values()) s[p.id] = [p.kills, p.deaths, p.score, p.streak, p.best, p.wins, p.afk ? 1 : 0, p.team || 0];
-    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0]), s });
+    this.net.send('roster', { bots: this.bots.map(b => [b.p.id, b.p.name, b.p.color, b.p.team || 0, b.p.char]), s });
   }
 
   _stateOf(p) {
     const m = p.ms;
-    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
+    return { id: p.id, p: m.pos.map(r2), v: m.vel.map(r2), y: r2(p.yaw), pi: r2(p.pitch), c: m.crouching ? 1 : 0, g: m.onGround ? 1 : 0, s: m.sliding ? 1 : 0, z: p.zip ? 1 : 0, a: p.alive ? 1 : 0, w: p.weapon, hp: Math.round(p.hp), ar: Math.round(p.armour || 0) };
   }
 
   _pushSnap(p, d) {
     p.lastSeen = now();
-    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s });
+    p.snaps.push({ t: now(), p: d.p, y: d.y, pi: d.pi, c: d.c, g: d.g, v: d.v, s: d.s, z: d.z });
     if (p.snaps.length > 30) p.snaps.shift();
     if (d.a && !p.alive) p.alive = true;
     if (!d.a && p.alive) p.alive = false;
@@ -1290,7 +1347,7 @@ export class Game {
     let dy = b.y - a.y; if (dy > Math.PI) dy -= Math.PI * 2; if (dy < -Math.PI) dy += Math.PI * 2;
     p.yaw = a.y + dy * Math.max(0, Math.min(1, k));
     p.pitch = a.pi + (b.pi - a.pi) * Math.max(0, Math.min(1, k));
-    p.rc = !!b.c; p.rg = !!b.g; p.rs = !!b.s; p.rvel = b.v;
+    p.rc = !!b.c; p.rg = !!b.g; p.rs = !!b.s; p.rz = !!b.z; p.rvel = b.v;
   }
 
   // ---------------------------------------------------------------- main update
@@ -1338,6 +1395,7 @@ export class Game {
     const adsRate = WEAPONS[L.weapon].scope ? 11 : 14;
     this.view.ads += ((adsHeld ? 1 : 0) - this.view.ads) * Math.min(1, dt * adsRate);
     if (Math.abs(this.view.ads - (adsHeld ? 1 : 0)) < 0.01) this.view.ads = adsHeld ? 1 : 0;
+    if (L.zip && pressed.has('Space')) { this.inter.letGo(L); L.ms.jumpPrev = true; }
     if (canAct) {
       const own = this.ownedWeapons(L), lo = this.loadoutOf(L);
       if (pressed.has('Digit1') && lo.primary) this.switchWeapon(L, lo.primary);
@@ -1346,7 +1404,7 @@ export class Game {
       if (pressed.has('wheel')) { const i = Math.max(0, own.indexOf(L.weapon)); this.switchWeapon(L, own[(i + (this.input.wheelDir < 0 ? own.length - 1 : 1)) % own.length]); }
       if (pressed.has('KeyV') && L.weapon !== 'knife') { if (this.melee(L, aimYaw, aimPitch)) this.vm.quickKnife(); }
       if (pressed.has('KeyR')) this.reload(L);
-      if (pressed.has('KeyF') && !(this.plant && this.plant.actionAvailable(L)) && !this.brk.useSwitch(L) && this.time >= L.reloadUntil) { this.vm.inspect(); sfx.inspect(); }
+      if (pressed.has('KeyF') && !(this.plant && this.plant.actionAvailable(L)) && !this.brk.useSwitch(L) && !this.inter.useZip(L) && this.time >= L.reloadUntil) { this.vm.inspect(); sfx.inspect(); }
       if (pressed.has('KeyG')) this.throwGrenade(L, aimYaw, aimPitch);
       if (pressed.has('KeyQ') || pressed.has('KeyE')) this.blinkAction(L, aimYaw, aimPitch);
       const W = WEAPONS[L.weapon];
@@ -1433,7 +1491,7 @@ export class Game {
       this.acc -= SIM_DT; steps++;
       if (L.alive) {
         L.prevPos = [...L.ms.pos];
-        stepMovement(L.ms, mvIn, SIM_DT, this.world);
+        if (L.zip) this.inter.ride(L, SIM_DT); else stepMovement(L.ms, mvIn, SIM_DT, this.world);
         if (L.ms.events.includes('step') || (L.ms.onGround && L.ms.pos[1] - L.prevPos[1] > 0.08 && L.ms.pos[1] - L.prevPos[1] < 0.6)) {
           const dy = L.ms.pos[1] - L.prevPos[1];
           if (dy > 0.05) this.view.step = Math.max(-0.6, this.view.step - dy);
@@ -1473,7 +1531,7 @@ export class Game {
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
-      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color }); }
+      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char }); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }
@@ -1482,15 +1540,18 @@ export class Game {
     for (const p of this.players.values()) {
       if (p.isLocal) continue;
       if (!p.ms) this._interpRemote(p);
-      const pos = this.posOf(p);
+      const pos = this.posOf(p), c = this.camera.position, near = Math.hypot(pos[0] - c.x, pos[2] - c.z) < (p._shadow === false ? 24 : 28);
+      if (near !== p._shadow || p._shadowAv !== p.avatar) { p._shadow = near; p._shadowAv = p.avatar; p.avatar.root.traverse(o => { if (o.isMesh && o !== p.avatar.tag) o.castShadow = near; }); }   // far characters skip the shadow pass
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, alive: p.alive, weapon: p.weapon });
+      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon });
     }
 
     this._updateCamera(dt, mdx, mdy);
     this.effects.update(dt, this.camera.position);
-    this.brk.update(dt);
+    this.brk.update(dt); this.inter.update(dt); this.toys.update(dt);
+    if (this.zones) this.zones.update(dt);
+    if (this.map.tick) this.map.tick(this.time);
     for (const r of this.map.padRings) { r.position.y = (r.userData.baseY || 0.3) + (this.time * 0.8 % 1) * 1.2; r.material.opacity = 0.6 * (1 - (this.time * 0.8 % 1)); }
     this._updateFlagMeshes(dt);
     this._updateHud(dt, keys);
@@ -1574,6 +1635,8 @@ export class Game {
     this.vm.camera.updateProjectionMatrix();
     setListener(cam.position.x, cam.position.y, cam.position.z, v.yaw);
     this.sun.position.set(cam.position.x + 28, 44, cam.position.z + 22);
+    // shadows refresh every other frame unless quality is high: half the cost, and not something you can see
+    const sm = this.renderer.shadowMap; sm.autoUpdate = this.settings.quality === 'high'; if (!sm.autoUpdate && (this._shTick = !this._shTick)) sm.needsUpdate = true;
     this.sun.target.position.set(cam.position.x, 0, cam.position.z);
     this.sky.position.copy(cam.position);
   }
@@ -1619,6 +1682,8 @@ export class Game {
     const pAct = this.plant && L.alive ? this.plant.actionAvailable(L) : null;
     if (L.alive && pAct && !this.plant.hold) prompt = pAct === 'plant' ? `Hold ${h.kb('use')} to PLANT the charge` : `Hold ${h.kb('use')} to DEFUSE${L.inv && L.inv.kit ? ' (kit)' : ''}`;
     else if (L.alive && (swb = this.brk.switchNear(L))) prompt = `Press ${h.kb('use')} to ${swb.state === 'open' ? 'CLOSE' : 'OPEN'} the blast door`;
+    else if (L.zip) prompt = `${h.kb('jump')} to LET GO`;
+    else if (L.alive && this.inter.zipNear(L)) prompt = `Press ${h.kb('use')} to ride the ZIPLINE`;
     else if (L.alive && this.plant && this.plant.ph === 'buy' && this.panelOpen !== 'buy') prompt = `Press ${h.kb('buy')} to buy`;
     else if (L.alive) {
       if (blinkActive) prompt = `Press ${h.kb('blink')} to WARP to your disc`;
@@ -1652,6 +1717,8 @@ export class Game {
     else if (this.panelOpen === 'buy' && this.plant) h.panel(this.plant.buyHtml(L));
     else h.panel(null);
     h.setFlags(this.flags ? { A: this.flags.A, B: this.flags.B, names: (id) => { const c = this.players.get(id); return c ? c.name : ''; }, mine: L.team } : null);
+    h.setZones(this.zones ? this.zones.hudState() : null);
+    h.setAmp(this.amped(L) ? (L.ampUntil - this.time) / AMP.time : 0, PICKUPS.amp.color);
     h.setAfk(!!L.afk);
     if (!L.alive && this.match.phase !== 'end') {
       const k = L.killedBy && this.players.get(L.killedBy);
@@ -1672,7 +1739,7 @@ export class Game {
       if (this.teams) {
         rows = [];
         for (const t of ['A', 'B']) {
-          rows.push({ header: true, label: TEAMS[t].name, color: TEAMS[t].color, score: this.teamScore[t], mine: L.team === t });
+          rows.push({ header: true, label: TEAMS[t].name, color: TEAMS[t].color, score: (this.plant ? this.plant.score : this.teamScore)[t], mine: L.team === t });
           rows.push(...ranked.filter(p => p.team === t).map(row));
         }
       } else rows = ranked.map(row);
@@ -1699,6 +1766,7 @@ export class Game {
   dispose() {
     if (this.minimap) this.minimap.toggle(false);
     if (this.net) this.net.leave();
+    this.toys.dispose();
     this.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 }

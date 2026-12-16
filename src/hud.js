@@ -13,6 +13,7 @@ export const ICONS = {
   grenade: '<svg viewBox="0 0 32 32"><circle cx="15" cy="19" r="10"/><path d="M12 6h8v5h-8zM20 7l6-3 1 2-6 3z"/></svg>',
   blink: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="3.5"/><path d="M16 1l4 6h-8zM16 31l-4-6h8z"/></svg>',
   charge: '<svg viewBox="0 0 32 24"><path d="M3 6h26v14H3zM8 2h6v4H8zM20 9h6v4h-6z"/></svg>',
+  puff: '<svg viewBox="0 0 32 32"><path d="M16 2l3 7 7-3-3 7 7 3-7 3 3 7-7-3-3 7-3-7-7 3 3-7-7-3 7-3-3-7 7 3z"/></svg>',
   grenadeFeed: '✹', fall: '↓',
 };
 
@@ -83,6 +84,7 @@ export class Hud {
       <li>${kb('blink')} <b>Blink</b> · throw the disc, press ${kb('blink')} again to <b>teleport</b> to it</li>
       <li>${kb('quickknife')} <b>Quick knife</b> · very close range · one hit = one kill</li>
       <li>${kb('primary')} primary · ${kb('sidearm')} sidearm · ${kb('knife')} knife · <kbd>RMB</kbd> aim / scope · ${kb('reload')} reload</li>
+      <li>${kb('use')} next to a post = <b>zipline</b> · red mushrooms and tape rolls <b>bounce</b> you · puffballs and crackers <b>explode</b> when shot</li>
       <li>${kb('buy')} loadout / buy menu · ${kb('use')} inspect, plant, defuse · ${kb('drop')} drop the charge</li>
       <li>${kb('scores')} scores · ${kb('map')} big map · rebind keys in the menu's Controls tab</li>
     </ul>`;
@@ -216,6 +218,25 @@ export class Hud {
     };
     this._set('flagbar', 'html', chip('A', 'EMBER FLAG') + chip('B', 'TIDE FLAG'));
   }
+
+  // takeover: five zone diamonds along the top, and a capture bar while you stand in one
+  setZones(st) {
+    const el = $('zonebar'), cap = $('capbar');
+    if (!st) { if (el.style.display !== 'none') { el.style.display = 'none'; cap.style.display = 'none'; } return; }
+    el.style.display = 'flex';
+    this._set('zonebar', 'html', st.zones.map(z => `<div class="zn ${z.owner || 'N'}${z.hot ? ' hot' : ''}${z.here ? ' here' : ''}${z.id === 'C' ? ' big' : ''}" style="--p:${Math.round(Math.abs(z.p) * 10) * 10}%;--c:var(--team${z.p >= 0 ? 'A' : 'B'})"><b>${z.id}</b></div>`).join(''));
+    const h = st.here;
+    cap.style.display = h ? 'block' : 'none'; if (!h) return;
+    const mine = h.owner === st.mine, full = mine && Math.abs(h.p) > 0.98;
+    this._set('cap-label', 'html', `<b>${esc(h.name)}</b><span>${h.contested ? 'CONTESTED' : full ? 'HOLDING' : mine ? 'SECURING' : h.owner ? 'TAKING IT BACK' : 'CAPTURING'}</span>`);
+    this._set('cap-fill', 'width', Math.round(Math.abs(h.p) * 100) + '%');
+    this._set('cap-fill', 'background', `var(--team${h.p >= 0 ? 'A' : 'B'})`);
+  }
+  pickup(name, text, color) {
+    const n = $('pickup'); n.style.setProperty('--c', color); n.innerHTML = `<b>${esc(name)}</b><span>${esc(text)}</span>`;
+    n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+  }
+  setAmp(k) { this._cls($('amp'), 'on', k > 0); if (k > 0) this._set('amp', '--k', Math.round(k * 100) + '%'); }
 
   // plant & defuse bar: alive pips per team, round clock or charge state, your role
   setPlant(st) {

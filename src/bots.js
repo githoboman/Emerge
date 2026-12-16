@@ -4,7 +4,7 @@ import { stepMovement, emptyInput } from './movement.js';
 import { WEAPONS } from './config.js';
 import { other } from './modes.js';
 
-export const BOT_NAMES = ['Sprocket', 'Rivet', 'Nova', 'Bolt', 'Pixel', 'Ziggy', 'Comet', 'Gizmo', 'Blitz', 'Orbit', 'Turbo', 'Echo'];
+export const BOT_NAMES = ['Sprocket', 'Rivet', 'Nova', 'Bolt', 'Pixel', 'Ziggy', 'Comet', 'Gizmo', 'Blitz', 'Orbit', 'Turbo', 'Echo', 'Pickle', 'Waffle', 'Mochi', 'Biscuit', 'Noodle', 'Pesto', 'Tango', 'Fig'];
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'legendary'];
 const DIFF = {
@@ -37,6 +37,11 @@ export class Bot {
 
   // ---- navigation
   nearestNode(pos) {
+    const nav = this.g.map.nav;
+    if (nav.near) {   // big maps: grid lookup
+      const i = nav.near(pos, ({ p: n }) => this.g.world.lineOfSight([pos[0], pos[1] + 0.8, pos[2]], [n[0], n[1] + 0.8, n[2]]));
+      if (i >= 0) return i;
+    }
     const nodes = this.g.map.nav.nodes;
     const cand = nodes.map((n, i) => ({ i, d: Math.hypot(n.p[0] - pos[0], (n.p[1] - pos[1]) * 2.5, n.p[2] - pos[2]) })).sort((a, b) => a.d - b.d);
     for (let k = 0; k < Math.min(6, cand.length); k++) {
@@ -48,24 +53,27 @@ export class Bot {
 
   astar(from, to) {
     const nodes = this.g.map.nav.nodes;
-    const open = new Set([from]), came = new Map(), gs = new Map([[from, 0]]), fs = new Map();
+    const heap = [[0, from]], came = new Map(), gs = new Map([[from, 0]]);
     const h = (i) => { const a = nodes[i].p, b = nodes[to].p; return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
-    fs.set(from, h(from));
-    let guard = 0;
-    while (open.size && guard++ < 2000) {
-      let cur = null, best = Infinity;
-      for (const i of open) { const f = fs.get(i); if (f < best) { best = f; cur = i; } }
+    const push = (f, i) => { let k = heap.length; heap.push([f, i]); while (k) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) { heap[0] = last; let k = 0; for (;;) { let m = k; for (const c of [2 * k + 1, 2 * k + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } }
+      return top[1];
+    };
+    const seen = new Set();
+    while (heap.length) {
+      let cur = pop(); if (seen.has(cur)) continue; seen.add(cur);
       if (cur === to) {
         const out = [cur];
         while (came.has(cur)) { cur = came.get(cur); out.unshift(cur); }
         return out;
       }
-      open.delete(cur);
       for (const nb of nodes[cur].links) {
         if (nodes[cur].blk && this.g.brk.edgeBlocked(cur, nb)) continue;   // shut blast door
         const a = nodes[cur].p, b = nodes[nb].p;
         const t = gs.get(cur) + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-        if (t < (gs.get(nb) ?? Infinity)) { came.set(nb, cur); gs.set(nb, t); fs.set(nb, t + h(nb)); open.add(nb); }
+        if (t < (gs.get(nb) ?? Infinity)) { came.set(nb, cur); gs.set(nb, t); push(t + h(nb), nb); }
       }
     }
     return null;
@@ -130,6 +138,12 @@ export class Bot {
   // CTF: where should this bot be heading?
   objective() {
     const g = this.g;
+    if (this.p.hp < 45 && g.inter.active && !g.carrying(this.p)) {   // hurt: go for nearby nectar
+      const q = this.p.ms.pos; let best = null, bd = 20;
+      for (const it of g.inter.items) if (it.kind === 'nectar' && g.inter.ready(it)) { const d = Math.hypot(it.pos[0] - q[0], it.pos[2] - q[2]); if (d < bd) { bd = d; best = it; } }
+      if (best) return { pos: best.pos, urgent: true };
+    }
+    if (g.zones && this.p.team) return g.zones.botObjective(this);
     if (g.plant && this.p.team && g.map.plant) return this.plantObjective();
     if (g.mode !== 'ctf' || !g.flags || !this.p.team) return null;
     const my = this.p.team, en = other(my);
@@ -144,7 +158,7 @@ export class Bot {
       return { pos: n ? n.p : b, urgent: false, idle: true };
     }
     if (ef.state === 'carried') { const c = g.players.get(ef.carrier); if (c && c !== this.p) return { pos: [...g.posOf(c)], urgent: false }; }
-    return { pos: ef.pos, urgent: false };
+    return { pos: ef.pos, urgent: !!g.map.zones };   // the big maps are too long to stop for every fight on the way
   }
 
   onHurt(attackerId) {

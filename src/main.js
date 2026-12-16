@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Game } from './game.js';
-import { initAudio, setVolume } from './audio.js';
+import { initAudio, setVolume, sfx } from './audio.js';
 import { LocalNet, RtcNet } from './net.js';
 import { COLORS, WEAPONS, PRIMARIES, SECONDARIES, DEFAULT_LOADOUT, PUBLIC_URL } from './config.js';
 import { ICONS } from './hud.js';
@@ -8,8 +8,10 @@ import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
-import { MAP_LIST, PLANT_MAPS } from './maps/index.js';
-import { MODES, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
+import { MAP_LIST, PLANT_MAPS, ZONE_MAPS, CLASSIC_MAPS } from './maps/index.js';
+import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
+import { music } from './music.js';
+import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { initGamepad, pollGamepad } from './gamepad.js';
 import { createTouchController } from './touch.js';
@@ -25,7 +27,7 @@ const params = new URLSearchParams(location.search);
 const savedQuality = store.get('quality', null);
 const settings = {
   sens: store.get('sens', 1), padSens: store.get('padSens', 1), touchSens: store.get('touchSens', 1),
-  fov: store.get('fov', 80), volume: store.get('volume', 0.6),
+  fov: store.get('fov', 80), volume: store.get('volume', 0.6), music: store.get('music', 0.45),
   quality: savedQuality ?? 'medium', invert: store.get('invert', false), showFps: store.get('showFps', false),
   touch: store.get('touch', 'auto'),
 };
@@ -71,6 +73,8 @@ window.__emerge = window.__hoptown = { get game() { return game; } };
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
 $('name').value = store.get('name', randName());
 let color = store.get('color', COLORS[1]);
+let hero = charOf(store.get('char', 'fox'));
+const preview = new MenuPreview($('preview'));
 const sw = $('swatches');
 let extraColors = [];
 function paintMenuSwatches() {
@@ -78,12 +82,31 @@ function paintMenuSwatches() {
   [...COLORS, ...extraColors].forEach(c => {
     const b = document.createElement('button');
     b.className = 'sw' + (c.toLowerCase() === String(color).toLowerCase() ? ' on' : ''); b.style.background = c; b.type = 'button';
-    b.onclick = () => { color = c; store.set('color', c); paintMenuSwatches(); };
+    b.title = 'Suit colour'; b.setAttribute('aria-label', 'Suit colour ' + c);
+    b.onclick = () => { color = c; store.set('color', c); paintMenuSwatches(); paintHero(true); };
     sw.appendChild(b);
   });
 }
 paintMenuSwatches();
-$('bots').value = store.get('bots', 5); $('bots-val').textContent = $('bots').value;
+// ---- character picker
+let faces = null;
+function paintHero(recolour = false) {
+  const C = CHARACTERS[hero];
+  $('hero-kind').textContent = C.kind; $('hero-name').textContent = C.name; $('hero-line').textContent = C.line;
+  if (!faces || recolour) {
+    try { faces = MenuPreview.portraits(color); } catch (e) { console.warn('portraits', e); faces = {}; }
+    $('char-grid').innerHTML = CHAR_IDS.map(id => `<button type="button" class="face" role="radio" data-char="${id}" title="${CHARACTERS[id].name}" aria-label="${CHARACTERS[id].name}">${faces[id] ? `<img src="${faces[id]}" alt="">` : CHARACTERS[id].name}</button>`).join('');
+  }
+  document.querySelectorAll('.face').forEach(b => { const on = b.dataset.char === hero; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  $('hp-face').src = faces[hero] || '';
+  preview.setHero(hero, color);
+}
+$('char-grid').addEventListener('click', (e) => { const b = e.target.closest('.face'); if (!b) return; hero = b.dataset.char; store.set('char', hero); sfx.ui(); paintHero(); });
+
+// first launch of the toy-scale worlds: start on them once, then remember whatever the player picks
+const FRESH = params.has('test') ? { map: 'maple', mode: 'ffa', bots: 5 } : { map: 'garden', mode: 'zones', bots: 11 };
+if (!params.has('test') && !store.get('worlds3', false)) { store.set('worlds3', true); for (const k of ['map', 'mode', 'bots']) store.set(k, FRESH[k]); }
+$('bots').value = store.get('bots', FRESH.bots); $('bots-val').textContent = $('bots').value;
 $('bots').oninput = () => { $('bots-val').textContent = $('bots').value; };
 let diffIdx = DIFFICULTIES.indexOf(store.get('difficulty', 'medium'));
 if (diffIdx < 0) diffIdx = 1;
@@ -101,11 +124,18 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
 }));
 // ---- map + mode selection
-let selMap = store.get('map', 'maple'); if (!MAP_LIST.find(m => m.id === selMap)) selMap = 'maple';
-let selMode = store.get('mode', 'ffa'); if (!MODES[selMode]) selMode = 'ffa';
-const mapOk = (map, mode) => mode !== 'plant' || PLANT_MAPS.includes(map);
-if (!mapOk(selMap, selMode)) selMap = PLANT_MAPS[0];
-$('map-sel').innerHTML = MAP_LIST.map((m, i) => `<button type="button" class="mapbtn" data-map="${m.id}"><small>MAP 0${i + 1} · ${m.size}</small><b>${m.name}</b></button>`).join('');
+let selMap = store.get('map', FRESH.map); if (!MAP_LIST.find(m => m.id === selMap)) selMap = FRESH.map;
+let selMode = store.get('mode', FRESH.mode); if (!MODES[selMode]) selMode = 'ffa';
+const mapsFor = (mode) => MODES[mode].plant ? PLANT_MAPS : MODES[mode].zones ? ZONE_MAPS : MAP_LIST.map(m => m.id);
+const mapOk = (map, mode) => mapsFor(mode).includes(map);
+const whyNot = (mode) => `${MODES[mode].name} needs ${mapsFor(mode).map(id => MAP_LIST.find(m => m.id === id).name).join(' or ')}`;
+if (!mapOk(selMap, selMode)) selMap = mapsFor(selMode)[0];
+for (const id of ['mode-seg', 'pause-mode-seg']) $(id).innerHTML = MODE_LIST.map(m => `<button type="button" data-m="${m}" title="${MODES[m].name}">${MODES[m].short}</button>`).join('');
+const ART = {
+  garden: '<svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="200" height="90" fill="#8fd0ef"/><circle cx="163" cy="20" r="11" fill="#fff3b8"/><path d="M0 62Q50 40 100 58T200 50V90H0z" fill="#5fae4c"/><path d="M0 76Q60 60 120 74T200 70V90H0z" fill="#3b8a3e"/><path d="M47 78l3-26h12l3 26z" fill="#fff1d6"/><path d="M28 54Q30 26 56 26t28 28z" fill="#e8413c"/><circle cx="46" cy="41" r="5" fill="#fff"/><circle cx="65" cy="37" r="4" fill="#fff"/><circle cx="73" cy="48" r="3" fill="#fff"/><path d="M121 80q-6-24-16-32 18 4 22 30 2-22 14-36-4 20-8 38z" fill="#2c7034"/></svg>',
+  desk: '<svg viewBox="0 0 200 90" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="200" height="90" fill="#2b2f63"/><circle cx="150" cy="22" r="12" fill="#fdf2c4"/><circle cx="145" cy="19" r="11" fill="#2b2f63"/><path d="M20 0h56l22 66H-2z" fill="#ffcf70" opacity=".28"/><rect y="64" width="200" height="26" fill="#b9743f"/><rect x="26" y="50" width="60" height="14" rx="2" fill="#4a9c74"/><rect x="31" y="38" width="50" height="12" rx="2" fill="#e25646"/><path d="M110 64l58-20 5 8-55 18z" fill="#ffc92e"/><path d="M168 44l14-1-9 9z" fill="#f6dcb4"/><g fill="#fff"><circle cx="112" cy="14" r="1.5"/><circle cx="180" cy="40" r="1.5"/><circle cx="126" cy="36" r="1"/></g></svg>',
+};
+$('map-sel').innerHTML = MAP_LIST.map((m) => `<button type="button" class="mapbtn${CLASSIC_MAPS.includes(m.id) ? ' classic' : ''}" data-map="${m.id}">${ART[m.id] || ''}<b>${m.name}</b><small>${CLASSIC_MAPS.includes(m.id) ? 'Classic' : m.size}</small></button>`).join('');
 $('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
 let pMap = selMap, pMode = selMode;
@@ -141,15 +171,11 @@ $('pause-rules').addEventListener('click', (e) => {
   stepRule(pRules, pMode, b.dataset.k, +b.dataset.d); paintSel();
 });
 function paintSel() {
-  document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : 'Plant & defuse runs on Saltworks and Sunstone'; });
+  document.querySelectorAll('#map-sel .mapbtn').forEach(b => { b.classList.toggle('on', b.dataset.map === selMap); b.classList.toggle('na', !mapOk(b.dataset.map, selMode)); b.title = mapOk(b.dataset.map, selMode) ? '' : whyNot(selMode); });
   document.querySelectorAll('#pause-map-seg button').forEach(b => { b.classList.toggle('na', !mapOk(b.dataset.map, pMode)); });
   document.querySelectorAll('#mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === selMode));
   const mi = MAP_LIST.findIndex(m => m.id === selMap);
-  const arenaLabel = `${MAP_LIST[mi].name.toUpperCase()} · ${selMode.toUpperCase()}`;
-  $('win-title').textContent = `MAP_0${mi + 1} / ${MAP_LIST[mi].name.toUpperCase()} · ${selMode.toUpperCase()}`;
-  if ($('arena-sum-solo')) $('arena-sum-solo').textContent = arenaLabel;
-  if ($('arena-sum-online')) $('arena-sum-online').textContent = arenaLabel;
-  $('mode-blurb').textContent = `${MODES[selMode].name}: ${MODES[selMode].blurb} ${MAP_LIST[mi].blurb} Rules: ${rulesSummary(selMode, rulesFor(selMode))}.`;
+  $('mode-blurb').innerHTML = `<b>${MODES[selMode].name}</b> ${MODES[selMode].blurb} <i>${MAP_LIST[mi].blurb}</i>`;
   document.querySelectorAll('#pause-map-seg button').forEach(b => b.classList.toggle('on', b.dataset.map === pMap));
   document.querySelectorAll('#pause-mode-seg button').forEach(b => b.classList.toggle('on', b.dataset.m === pMode));
   paintRules($('rules'), selMode, rulesFor(selMode));
@@ -180,16 +206,11 @@ function setPlaySub(id) {
   document.querySelectorAll('.play-pane').forEach(x => x.classList.toggle('on', x.id === 'psub-' + id));
 }
 document.querySelectorAll('.play-sub').forEach(b => b.addEventListener('click', () => setPlaySub(b.dataset.psub)));
-document.querySelectorAll('[data-goto-arena]').forEach(b => b.addEventListener('click', () => {
-  const playTab = document.querySelector('.tab[data-tab="play"]');
-  if (playTab && !playTab.classList.contains('on')) playTab.click();
-  setPlaySub('arena');
-}));
 wirePop('pause-rules-btn', 'pause-rules-pop');
-$('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = 'ffa'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
-$('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = PLANT_MAPS[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
+$('map-sel').addEventListener('click', (e) => { const b = e.target.closest('.mapbtn'); if (!b) return; if (!mapOk(b.dataset.map, selMode)) { selMode = CLASSIC_MAPS.includes(b.dataset.map) ? 'ffa' : 'zones'; store.set('mode', selMode); } selMap = b.dataset.map; store.set('map', selMap); paintSel(); preview.setMap(selMap); });
+$('mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); if (!mapOk(selMap, selMode)) { selMap = mapsFor(selMode)[0]; store.set('map', selMap); preview.setMap(selMap); } paintSel(); });
 $('pause-map-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; pMap = b.dataset.map; if (!mapOk(pMap, pMode)) { pMode = 'ffa'; pRules = rulesFor(pMode); } paintSel(); });
-$('pause-mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (pMode !== b.dataset.m) { pMode = b.dataset.m; pRules = rulesFor(pMode); } if (!mapOk(pMap, pMode)) pMap = PLANT_MAPS[0]; paintSel(); });
+$('pause-mode-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (pMode !== b.dataset.m) { pMode = b.dataset.m; pRules = rulesFor(pMode); } if (!mapOk(pMap, pMode)) pMap = mapsFor(pMode)[0]; paintSel(); });
 $('apply-match').onclick = () => {
   if (!game || !game.isHost) return;
   game.applyMatchSettings(pMap, pMode, true, { ...pRules });
@@ -198,9 +219,8 @@ $('apply-match').onclick = () => {
   $('pause').style.display = 'none'; resumeGame(true);
 };
 
-const preview = new MenuPreview($('preview'));
 preview.mapId = selMap;
-paintSel();
+paintSel(); paintHero();
 if (!params.has('nopreview')) preview.start();
 // room codes are case-insensitive: everything is upper-cased and stripped to A–Z / 0–9
 const normRoom = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
@@ -210,13 +230,14 @@ $('room').addEventListener('input', () => { const el = $('room'), at = el.select
 function bindRange(id, key, fmt = (v) => v) {
   const el = $(id), out = $(id + '-val');
   el.value = settings[key]; out.textContent = fmt(settings[key]);
-  el.oninput = () => { settings[key] = parseFloat(el.value); out.textContent = fmt(settings[key]); store.set(key, settings[key]); if (key === 'volume') setVolume(settings.volume); };
+  el.oninput = () => { settings[key] = parseFloat(el.value); out.textContent = fmt(settings[key]); store.set(key, settings[key]); if (key === 'volume') setVolume(settings.volume); if (key === 'music') music.setVolume(settings.music); };
 }
 bindRange('sens', 'sens', v => (+v).toFixed(2));
 bindRange('padSens', 'padSens', v => (+v).toFixed(2));
 bindRange('touchSens', 'touchSens', v => (+v).toFixed(2));
 bindRange('fov', 'fov', v => Math.round(v));
 bindRange('volume', 'volume', v => Math.round(v * 100) + '%');
+bindRange('music', 'music', v => Math.round(v * 100) + '%');
 const qSeg = $('quality-seg');
 const paintQ = () => qSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
 qSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; settings.quality = b.dataset.q; store.set('quality', settings.quality); paintQ(); applyQuality(); });
@@ -282,7 +303,7 @@ const gnoUi = initGnoUi({
   setExtraColors: (list) => { const k = list.join(); if (k !== extraColors.join()) { extraColors = list; paintMenuSwatches(); } },
   applyProfile: (p) => {
     $('name').value = p.callsign; store.set('name', p.callsign);
-    color = p.color; store.set('color', color); paintMenuSwatches();
+    color = p.color; store.set('color', color); paintMenuSwatches(); paintHero(true);
     setMenuLoadout({ primary: p.primary, secondary: p.secondary });
   },
 });
@@ -292,7 +313,7 @@ function commonOpts() {
   store.set('name', name);
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
-  return { name, color, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
+  return { name, color, char: hero, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
     panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else if (!touchMode) lock(); } };
 }
 
@@ -332,6 +353,7 @@ async function start(mode) {
   $('menu').style.display = 'none';
   game.hud.show(true);
   if (opts.roomCode) game.hud.feedText(`Online room ${opts.roomCode}. Press Esc to copy the invite link`, '#ffd60a');
+  music.setVolume(settings.music); music.play(selMap === 'desk' ? 'night' : 'day');
   applyKeyLabels();
   game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
@@ -339,7 +361,7 @@ async function start(mode) {
 }
 
 function leaveToMenu(msg = '') {
-  touchCtrl.reset(true);
+  touchCtrl.reset(true); music.stop();
   document.body.classList.remove('ingame');
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch { }
   if (game) { game.dispose(); game = null; }
@@ -578,6 +600,7 @@ function frame(t) {
   if (!game) return;
   const reps = window.__speed || 1;   // tests only: run the sim faster than it renders
   for (let i = 0; i < reps; i++) game.update(dt);
+  music.setHeat(game.heat());
   game.render();
 }
 requestAnimationFrame(frame);

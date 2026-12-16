@@ -334,6 +334,9 @@ export class Effects {
           const leaf = ['#c9862e', '#d9a13a', '#9fb94a', '#b8582c'][Math.floor(Math.random() * 4)];
           this.solid.add([x, cam.y + 4 + Math.random() * 6, z], [0.6 + Math.random() * 0.6, -0.9 - Math.random() * 0.4, (Math.random() - 0.5) * 0.6], leaf, 7, 0.11, { grav: 0, drag: 0 });
         } else this.glow.add([x, cam.y - 1 + Math.random() * 4, z], [(Math.random() - 0.5) * 0.15, 0.05, (Math.random() - 0.5) * 0.15], '#fff3c4', 4, 0.05, { grav: 0, drag: 0, alpha: 0.5 });
+      } else if (this.ambientKind === 'pollen') {
+        this.glow.add([x, cam.y - 1.5 + Math.random() * 6, z], [0.25 + Math.random() * 0.3, 0.06 + Math.random() * 0.12, (Math.random() - 0.5) * 0.3], Math.random() < 0.7 ? '#fff2b0' : '#ffffff', 5, 0.05 + Math.random() * 0.04, { grav: 0, drag: 0, alpha: 0.6 });
+        if (Math.random() < 0.12) this.solid.add([x, cam.y + 3 + Math.random() * 5, z], [0.7, -0.5, 0.3], ['#ffd0e0', '#ffffff', '#ffe08a'][Math.floor(Math.random() * 3)], 7, 0.09, { grav: 0, drag: 0 });
       } else if (this.ambientKind === 'motes') {
         // dust hanging in the light shafts of an indoor hall
         this.glow.add([cam.x + Math.cos(a) * d * 0.6, 0.5 + Math.random() * 7, cam.z + Math.sin(a) * d * 0.6], [(Math.random() - 0.5) * 0.12, 0.04, (Math.random() - 0.5) * 0.12], '#fff1cf', 6, 0.045, { grav: 0, drag: 0, alpha: 0.45 });

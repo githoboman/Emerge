@@ -4,6 +4,7 @@
 // line-of-sight all follow the current state.
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { puffMesh } from './interact.js';
 
 const MATS = {};
 function mat(kind) {
@@ -29,7 +30,7 @@ export class Breakables {
       const b = { ...d, hp: d.hp, maxHp: d.hp, state: d.kind === 'door' ? 'open' : 'intact', anim: 0, meshes: [], cooldown: 0, brokenAt: 0 };
       const size = [d.max[0] - d.min[0], d.max[1] - d.min[1], d.max[2] - d.min[2]];
       const centre = [(d.min[0] + d.max[0]) / 2, (d.min[1] + d.max[1]) / 2, (d.min[2] + d.max[2]) / 2];
-      const m = new THREE.Mesh(new THREE.BoxGeometry(...size), mat(d.kind === 'door' ? 'door' : d.kind));
+      const m = d.kind === 'puff' ? puffMesh(d.look) : new THREE.Mesh(new THREE.BoxGeometry(...size), mat(d.kind === 'door' ? 'door' : d.kind));
       m.position.set(...centre); m.castShadow = d.kind !== 'glass'; m.receiveShadow = true;
       this.group.add(m); b.mesh = m; b.home = centre; b.size = size;
       if (d.kind === 'door') {   // hazard stripes on both faces
@@ -62,11 +63,12 @@ export class Breakables {
     const nav = this.g.map.nav; if (!nav) return;
     for (const n of nav.nodes) n.blk = null;
     for (const b of this.list) {
-      if (b.kind !== 'door') continue;
+      if (b.kind !== 'door' && b.kind !== 'puff') continue;
       const mn = b.min, mx = b.max;
       nav.nodes.forEach((n, i) => {
         for (const j of n.links) {
           const a = n.p, c = nav.nodes[j].p;
+          if (b.kind === 'puff' && (Math.min(a[1], c[1]) > mx[1] || Math.max(a[1], c[1]) + 1.8 < mn[1])) continue;
           // segment vs door box (slab test in XZ at waist height)
           let t0 = 0, t1 = 1, ok = true;
           for (const ax of [0, 2]) {
@@ -125,27 +127,33 @@ export class Breakables {
   }
 
   // shooter side: a bullet / blast hit this piece
-  hit(box, dmg) {
+  hit(box, dmg, by) {
     const b = box && box.brk; if (!b || !this.isSolid(b)) return;
-    if (this.g.isHost) this.hostDamage(b.id, dmg);
+    if (this.g.isHost) this.hostDamage(b.id, dmg, by);
     else if (this.g.net) { this._pend = this._pend || {}; this._pend[b.id] = (this._pend[b.id] || 0) + dmg; }
     if (b.kind === 'glass') this.g.effects.burst(b.home, 10, '#dff4ff', 3, 0.6, null, 9, 0.05);
   }
-  hostDamage(id, dmg) {
+  hostDamage(id, dmg, by) {
     const b = this.byId.get(id);
     if (!b || !this.isSolid(b)) return;
     b.hp -= dmg;
-    if (b.hp <= 0) { b.hp = 0; b.state = 'broken'; b.brokenAt = this.g.time; this._apply(b); this._fx(b, true); }
+    if (b.hp <= 0) { b.hp = 0; b.state = 'broken'; b.brokenAt = this.g.time; b.by = by; b.fuseAt = 0; this._apply(b); this._send(b); this._fx(b, true); return; }
     this._send(b);
   }
-  blast(pos, radius, dmg) {   // grenades / the charge (host only)
+  blast(pos, radius, dmg, by) {   // grenades / the charge (host only)
     if (!this.g.isHost) return;
     for (const b of this.list) {
       if (!this.isSolid(b)) continue;
       const q = [Math.max(b.min[0], Math.min(pos[0], b.max[0])), Math.max(b.min[1], Math.min(pos[1], b.max[1])), Math.max(b.min[2], Math.min(pos[2], b.max[2]))];
       const d = Math.hypot(q[0] - pos[0], q[1] - pos[1], q[2] - pos[2]);
-      if (d < radius) this.hostDamage(b.id, Math.round(dmg * (1 - d / radius) + 20));
+      if (d < radius && b.kind === 'puff') { if (!b.fuseAt) { b.fuseAt = this.g.time + 0.12 + d * 0.03; b.by = by; } }   // chain reaction
+      else if (d < radius) this.hostDamage(b.id, Math.round(dmg * (1 - d / radius) + 20));
     }
+  }
+
+  _occupied(b) {
+    for (const p of this.g.players.values()) { if (!p.alive) continue; const q = this.g.posOf(p); if (q[0] > b.min[0] - 0.5 && q[0] < b.max[0] + 0.5 && q[2] > b.min[2] - 0.5 && q[2] < b.max[2] + 0.5 && q[1] < b.max[1] && q[1] + 1.9 > b.min[1]) return true; }
+    return false;
   }
 
   resetAll() {   // new round / new match
@@ -154,17 +162,18 @@ export class Breakables {
   }
   snapshot() { return this.list.map(b => [b.id, b.state, Math.round(b.hp)]); }
 
-  _send(b) { if (this.g.net) this.g.net.send('brk', { id: b.id, s: b.state, hp: Math.round(b.hp) }); }
+  _send(b) { if (this.g.net) this.g.net.send('brk', { id: b.id, s: b.state, hp: Math.round(b.hp), by: b.state === 'broken' ? b.by : undefined }); }
   onNet(d) {
     const b = this.byId.get(d.id); if (!b) return;
     const was = b.state;
-    b.state = d.s; b.hp = d.hp; this._apply(b);
+    b.state = d.s; b.hp = d.hp; b.by = d.by; this._apply(b);
     if (was !== b.state) this._fx(b, b.state === 'broken');
   }
   onAll(arr) { for (const [id, s, hp] of arr) { const b = this.byId.get(id); if (b) { b.state = s; b.hp = hp; this._apply(b, true); } } }
 
   _fx(b, broke = false) {
     const g = this.g, c = b.home;
+    if (b.kind === 'puff') { if (broke) g.puffBoom(b, b.by); return; }
     if (broke) {
       const col = b.kind === 'glass' ? '#dff4ff' : b.kind === 'door' ? '#5d6873' : '#b9bec4';
       g.effects.burst(c, b.kind === 'glass' ? 30 : 40, col, 5, 0.9, null, 9, b.kind === 'glass' ? 0.06 : 0.1);
@@ -180,8 +189,13 @@ export class Breakables {
       for (const [id, d] of Object.entries(this._pend)) g.net.send('brkhit', { id, d: Math.round(d) }, g.hostId);
       this._pend = null; this._pendT = g.time;
     }
+    for (const b of this.list) if (b.kind === 'puff') {
+      if (g.isHost && b.fuseAt && g.time > b.fuseAt) this.hostDamage(b.id, 999, b.by);
+      b.grow = this.isSolid(b) ? Math.min(1, (b.grow || 0) + dt * 2.5) : 0;
+      const w = b.hp < b.maxHp ? 0.06 * Math.sin(g.time * 40) : 0.02 * Math.sin(g.time * 2 + b.home[0]); b.mesh.scale.set(b.grow + w, b.grow - w, b.grow + w);
+    }
     // outside plant mode, broken panels / glass / doors come back after a while
-    if (g.isHost && !g.plant) for (const b of this.list) if (b.state === 'broken' && g.time - b.brokenAt > 45) { b.state = b.kind === 'door' ? 'open' : 'intact'; b.hp = b.maxHp; this._apply(b, true); this._send(b); }
+    if (g.isHost && !g.plant) for (const b of this.list) if (b.state === 'broken' && g.time - b.brokenAt > (b.kind === 'puff' ? 20 : 45) && !this._occupied(b)) { b.state = b.kind === 'door' ? 'open' : 'intact'; b.hp = b.maxHp; this._apply(b, true); this._send(b); }
     for (const b of this.list) {
       if (b.kind !== 'door' || b.state === 'broken') continue;
       const target = b.state === 'closed' ? 1 : 0;

@@ -1,8 +1,9 @@
-// Original blocky "hop-bot" character with a procedural, direction-aware animation rig.
+// Animated character: one procedural, direction-aware rig that every member of the cast hangs off.
 import * as THREE from 'three';
 import { mergeByMaterial, bakeVertexColors } from './merge.js';
+import { CHARACTERS, charOf, dress } from './characters.js';
 
-const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
+const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.04 });
 
 const shared = {};
 function mat(color, emissive, extra = {}) {
@@ -21,7 +22,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export function makeNameTag(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d');
-  g.font = '700 30px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '400 27px "Bowlby One", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const w = Math.min(240, g.measureText(text).width + 28);
   g.fillStyle = 'rgba(10,14,24,0.55)';
   g.beginPath(); g.roundRect ? g.roundRect(128 - w / 2, 12, w, 40, 10) : g.rect(128 - w / 2, 12, w, 40); g.fill();
@@ -36,50 +37,19 @@ export function makeNameTag(text, color) {
 const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
 
 export class Avatar {
-  constructor(color, name) {
+  constructor(color, name, char = 'hopbot') {
     this.color = color;
-    const suit = mat('#2a2f3a'), plate = mat(color), dark = mat('#14161b'), visor = mat('#0b0c10', color), joint = mat('#4b5262');
+    this.char = charOf(char);
+    const plate = mat(color), dark = mat('#14161b');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.hips = group(this.body, 0, 0.9, 0);
-    box(this.hips, 0.42, 0.16, 0.26, suit, 0, 0.02, 0);
-    // legs: thigh -> knee -> shin -> foot
-    this.legs = [];
-    for (const sx of [-1, 1]) {
-      const th = group(this.hips, sx * 0.13, -0.04, 0);
-      box(th, 0.17, 0.43, 0.2, suit, 0, -0.2, 0);
-      box(th, 0.18, 0.14, 0.21, plate, 0, -0.12, -0.005);
-      const kn = group(th, 0, -0.41, 0);
-      box(kn, 0.12, 0.1, 0.12, joint, 0, 0, 0);
-      box(kn, 0.15, 0.38, 0.17, suit, 0, -0.2, 0);
-      box(kn, 0.16, 0.12, 0.05, plate, 0, -0.1, -0.09);
-      box(kn, 0.17, 0.08, 0.28, dark, 0, -0.42, -0.05);
-      this.legs.push({ th, kn });
-    }
-    // torso
+    // the rig: thigh -> knee, torso -> head, shoulder -> elbow (arms are posed to hold the weapon)
+    this.legs = [-1, 1].map(sx => { const th = group(this.hips, sx * 0.13, -0.04, 0); return { th, kn: group(th, 0, -0.41, 0) }; });
     this.torso = group(this.hips, 0, 0.08, 0);
-    box(this.torso, 0.5, 0.48, 0.3, suit, 0, 0.26, 0);
-    box(this.torso, 0.46, 0.3, 0.06, plate, 0, 0.32, -0.16);      // chest plate
-    box(this.torso, 0.34, 0.36, 0.14, dark, 0, 0.28, 0.21);       // backpack
-    box(this.torso, 0.08, 0.2, 0.06, plate, 0.1, 0.32, 0.29);     // pack light
-    for (const sx of [-1, 1]) box(this.torso, 0.16, 0.1, 0.32, plate, sx * 0.3, 0.48, 0); // shoulder pads
     this.head = group(this.torso, 0, 0.52, 0);
-    box(this.head, 0.12, 0.08, 0.12, joint, 0, 0.03, 0);
-    box(this.head, 0.36, 0.32, 0.36, suit, 0, 0.2, 0);
-    box(this.head, 0.32, 0.11, 0.04, visor, 0, 0.22, -0.18);
-    box(this.head, 0.38, 0.06, 0.38, plate, 0, 0.37, 0);
-    box(this.head, 0.04, 0.16, 0.04, plate, 0.13, 0.46, 0.06);
-    // arms (shoulder -> elbow), posed to hold the weapon
-    this.arms = [];
-    for (const sx of [-1, 1]) {
-      const sh = group(this.torso, sx * 0.31, 0.42, 0);
-      box(sh, 0.13, 0.3, 0.13, suit, 0, -0.14, 0);
-      const el = group(sh, 0, -0.29, 0);
-      box(el, 0.12, 0.28, 0.12, suit, 0, -0.13, 0);
-      box(el, 0.14, 0.1, 0.14, plate, 0, -0.06, 0);
-      box(el, 0.11, 0.1, 0.12, dark, 0, -0.29, 0);
-      this.arms.push({ sh, el });
-    }
+    this.arms = [-1, 1].map(sx => { const sh = group(this.torso, sx * 0.31, 0.42, 0); return { sh, el: group(sh, 0, -0.29, 0) }; });
+    dress(this, CHARACTERS[this.char], mat, color, mat('#0b0c10', color));
     // weapon pivot at chest
     this.gunPivot = group(this.torso, 0.05, 0.3, -0.18);
     this.rifle = group(this.gunPivot);
@@ -114,13 +84,13 @@ export class Avatar {
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
     this.tag = makeNameTag(name, color);
-    this.tag.position.y = 2.2;
+    this.tag.position.y = 2.35;
     this.root.add(this.tag);
 
     // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
     bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
     mergeByMaterial(this.root);
-    const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn])]);
+    const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn]), this.tail]);
     this.root.traverse(o => { if (o.isMesh) o.castShadow = shadowParts.has(o.parent) && o.material === VC_MAT; });
 
     this.phase = 0;
@@ -133,7 +103,7 @@ export class Avatar {
   setName(name, color) {
     this.root.remove(this.tag);
     this.tag.material.map.dispose(); this.tag.material.dispose();
-    this.tag = makeNameTag(name, color); this.tag.position.y = 2.2; this.root.add(this.tag);
+    this.tag = makeNameTag(name, color); this.tag.position.y = 2.35; this.root.add(this.tag);
   }
 
   shoot() { this.kick = 1; }
@@ -192,7 +162,7 @@ export class Avatar {
         thLz: swing * 0.45 * sr - 0.02, thRz: -swing * 0.45 * sr + 0.02,
       });
     }
-    const k = Math.min(1, dt * 14);
+    const k = Math.min(1, dt * 14), k2 = k;
     for (const key of POSE_KEYS) this.pose[key] = lerp(this.pose[key], T[key], k);
     const P = this.pose;
 
@@ -226,7 +196,20 @@ export class Avatar {
       AL.sh.rotation.set(armUp + 0.1, 0, 0.42);
       AL.el.rotation.set(0.75, 0, 0);
     }
-    this.tag.position.y = 2.15 - (0.9 - P.hipY);
+    if (st.zip) {          // both hands on the rope
+      for (const [A, s] of [[AL, -1], [AR, 1]]) { A.sh.rotation.set(2.9, 0, s * -0.12); A.el.rotation.set(0.25, 0, 0); }
+      this.gunPivot.rotation.set(-1.2, 0, 0);
+    }
+    if (st.wave) { AL.sh.rotation.set(0.25, 0, -2.5 + Math.sin(st.wave * 9) * 0.28); AL.el.rotation.set(0, 0, -0.35 + Math.sin(st.wave * 9) * 0.35); }
+    // secondary motion: tails swish, wings buzz
+    this.t = (this.t || 0) + dt;
+    if (this.tail) this.tail.rotation.set(Math.max(-0.5, Math.min(0.6, -st.vel[1] * 0.05)) + amp * 0.25, Math.sin(this.t * 2.3 + ph) * (0.28 + amp * 0.25), 0);
+    if (this.wings) for (const w of this.wings) {
+      const s = w.userData.s, k = w.userData.kind, air = st.airborne || st.zip;
+      w.rotation.y = k === 'bee' ? s * (Math.sin(this.t * (air ? 70 : 26)) * 0.55 - 0.25) : 0;
+      w.rotation.z = k === 'owl' ? lerp(w.rotation.z, s * (air ? 1.1 + Math.sin(this.t * 22) * 0.5 : 0), k2) : k === 'shell' ? lerp(w.rotation.z, s * (air ? 0.75 : 0), k2) : 0;
+    }
+    this.tag.position.y = 2.35 - (0.9 - P.hipY);
   }
 
   muzzleWorld(out = new THREE.Vector3()) {

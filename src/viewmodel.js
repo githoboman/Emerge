@@ -18,6 +18,8 @@ function cylZ(parent, r, len, mat, x, y, z, seg = 12) {
   const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateX(Math.PI / 2);
   const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); parent.add(m); return m;
 }
+// the local player's hands match their character
+export function setHands(glove, sleeve) { palette('#ffffff'); mats.glove.color.set(glove); mats.sleeve.color.set(sleeve); }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const easeOut = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { makeTextures, makeDesertTextures } from './textures.js';
 import { mergeByMaterial } from './merge.js';
+import { genMaterial } from './matgen.js';
 
 // Depth layer per material: coplanar faces of different materials never z-fight.
 const RANK = {
@@ -13,6 +14,8 @@ const RANK = {
   slab: 0, shellconc: 2, corrugated: 3, roofsheet: 2, truss: 4, skylight: 5, plywood: 3, drywall: 3, sandbag: 3, pallet: 3,
   contA: 3, contB: 3, hazard: 6, saltcrust: 1, mudflat: 1, whitewash: 4, tarwood: 4, rust: 4, bdoor: 5, bpanel: 5, bglass: 7, buoy: 6, net: 6, paintA: 6, paintB: 6, targetRed: 6, barrel: 3,
   shutterA: 6, shutterB: 6, sandbox: 2, soil: 2, veg: 4, cream: 4, steel: 5, farGrass: 0, farHouse: 4, farRoof: 5, cloth: 6, rope: 6, stripeA: 6, stripeB: 6,
+  lawn: 0, desk: 0, soilbed: 1, barkM: 3, ringwood: 2, plankM: 3, clay: 3, stoneM: 2, card: 3, stick: 3, domino: 3, ivory: 6, ebony: 5, paper: 5, striker: 6, gold: 6, plastic: 2, keycap: 3, keyglow: 4,
+  bookR: 3, bookB: 3, bookG: 3, bookY: 3, bookP: 3, pond: 2,
 };
 
 const MAT_DEFS = {
@@ -39,6 +42,12 @@ const MAT_DEFS = {
   saltcrust: { tex: 'concrete', uv: 4, color: '#efece4' }, mudflat: { dtex: 'sand', uv: 4, color: '#a39c88' }, whitewash: { dtex: 'plaster', uv: 3, color: '#fbf8f2' },
   tarwood: { tex: 'wood', uv: 2.5, color: '#7d7872' }, rust: { tex: 'metal', uv: 2, color: '#b06a44' }, buoy: { color: '#ff6a2b' }, net: { color: '#4a6b5d' },
   bdoor: { color: '#5d6873' }, bpanel: { color: '#b9bec4' }, bglass: { color: '#dff4ff' },
+  // toy-scale worlds (generated materials with normal maps)
+  lawn: { gen: 'lawn', uv: 7 }, soilbed: { gen: 'soil', uv: 6 }, barkM: { gen: 'bark', uv: 4 }, ringwood: { gen: 'rings', uv: 5 }, plankM: { gen: 'plank', uv: 8 },
+  clay: { gen: 'clay', uv: 4 }, stoneM: { gen: 'stone', uv: 4 }, card: { gen: 'card', uv: 5 }, stick: { gen: 'rings', uv: 7, color: '#ffe9c4' }, desk: { gen: 'desk', uv: 18, rough: 0.42 },
+  domino: { color: '#23252b', rough: 0.3 }, ivory: { color: '#f5ecd8', rough: 0.35 }, ebony: { color: '#3b2a24', rough: 0.35 }, paper: { gen: 'paper', uv: 3 }, striker: { color: '#5b2f25' }, gold: { color: '#e8b84a', rough: 0.35 },
+  plastic: { color: '#2b303b', rough: 0.5 }, keycap: { gen: 'felt', uv: 6, color: '#e9e4da', rough: 0.55 }, keyglow: { color: '#ff9d5c', emissive: '#ff6a2a' }, pond: { color: '#2f93b5', emissive: '#0c3f55', rough: 0.08 },
+  bookR: { gen: 'felt', uv: 3, color: '#b8343f' }, bookB: { gen: 'felt', uv: 3, color: '#2f5fa8' }, bookG: { gen: 'felt', uv: 3, color: '#2f7a56' }, bookY: { gen: 'felt', uv: 3, color: '#d99a2b' }, bookP: { gen: 'felt', uv: 3, color: '#6c4a9c' },
   // desert
   sand: { dtex: 'sand', uv: 5 }, sandstone: { dtex: 'sandstone', uv: 3 }, sandstoneDark: { dtex: 'sandstoneDark', uv: 3 },
   plaster: { dtex: 'plaster', uv: 3 }, ochre: { dtex: 'ochre', uv: 3 }, terracotta: { dtex: 'terracotta', uv: 3 },
@@ -52,9 +61,11 @@ const TEX_COL = {
   sand: '#d9b77e', sandstone: '#d6b07a', sandstoneDark: '#a98656', plaster: '#e6dcc8', ochre: '#c88a3c', terracotta: '#b85c38',
   tile: '#3f8fa8', canvasRed: '#c0473a', canvasBlue: '#3a6fb0', farGrass: '#5f9a3e',
   saltcrust: '#efece4', mudflat: '#8f8875', whitewash: '#f4f1ea', tarwood: '#6d6a66', rust: '#a5603a',
+  lawn: '#5f8f33', desk: '#8a5530', soilbed: '#5d4028', barkM: '#6f4a2a', ringwood: '#c9985f', plankM: '#a97b50', clay: '#bd6a40', stoneM: '#8f9288', card: '#c39b68', stick: '#e0b983', paper: '#e8dec6',
+  shroomStem: '#f2e6c8', shroomCap: '#e0453a', acorn: '#c58a3e', coin: '#f0bd3c', wax: '#f4e7c9', petal: '#f7b7d0',
 };
 export function debrisColor(mat) { return TEX_COL[mat] || (MAT_DEFS[mat] && MAT_DEFS[mat].color) || '#9a9a9a'; }
-const SOFT = new Set(['grass', 'sand', 'hedge', 'soil', 'veg', 'farGrass', 'sandbox', 'flowers', 'cloth', 'canvasRed', 'canvasBlue']);
+const SOFT = new Set(['grass', 'sand', 'hedge', 'soil', 'veg', 'farGrass', 'sandbox', 'flowers', 'cloth', 'canvasRed', 'canvasBlue', 'lawn', 'soilbed', 'shroomCap', 'petal']);
 export function isSoft(mat) { return SOFT.has(mat); }
 
 // ---------- geometry accumulation with world-space UVs ----------
@@ -376,8 +387,10 @@ export function createKit(world) {
       let map = null;
       if (def.tex) { T = T || makeTextures(); map = T[def.tex]; }
       if (def.dtex) { D = D || makeDesertTextures(); map = D[def.dtex]; }
+      let normalMap = null;
+      if (def.gen) { const gm = genMaterial(def.gen); map = gm.map; normalMap = gm.normalMap; }
       const mat = new THREE.MeshStandardMaterial({
-        map, color: def.color || '#ffffff', roughness: name === 'glass' ? 0.2 : 0.88,
+        map, normalMap, color: def.color || '#ffffff', roughness: def.rough ?? (name === 'glass' ? 0.2 : 0.88),
         metalness: name === 'metal' ? 0.15 : 0, emissive: def.emissive || '#000000', emissiveIntensity: def.emissive ? 0.8 : 0,
       });
       if (name === 'glass') { mat.transparent = true; mat.opacity = 0.75; }
@@ -386,7 +399,7 @@ export function createKit(world) {
       const rank = RANK[name] ?? 3;
       if (rank > 0) { mat.polygonOffset = true; mat.polygonOffsetFactor = -0.5 * rank; mat.polygonOffsetUnits = -2 * rank; }
       const mesh = new THREE.Mesh(bk.toGeometry(), mat);
-      mesh.castShadow = !['grass', 'sand', 'asphalt', 'tile', 'glass', 'afkglass', 'water', 'roofsheet', 'skylight', 'corrugated', 'shellconc', 'slab'].includes(name);
+      mesh.castShadow = !['grass', 'sand', 'asphalt', 'tile', 'glass', 'afkglass', 'water', 'roofsheet', 'skylight', 'corrugated', 'shellconc', 'slab', 'lawn', 'desk', 'pond'].includes(name);
       mesh.receiveShadow = true;
       mesh.name = 'map-' + name;
       group.add(mesh);

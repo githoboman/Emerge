@@ -16,16 +16,22 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
 - **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
+- **Characters:** ten to choose from (a fox, a bee, a garden gnome, an axolotl, a mushroom and more), each with its own body, hands and secondary motion. The choice is cosmetic: everyone has the same hitbox and speed.
+- **World interactions** (on the two toy-scale maps): ziplines, bouncers, puffballs that explode and set each other off, pickups (health, utility, and a damage-boosting Sugar Rush), and loose props you can kick and shoot around (Rapier physics, visual only)
 - **Maps** (original layouts, built from classic arena-design principles):
+  - **Overgrown:** a back garden seen from four centimetres up, 156 x 104 m. Toadstools, a hollow log, flowerpots, a pond and a tree stump in the middle.
+  - **Lights Out:** a study desk at night, 128 x 84 m. Books, dominoes, a keyboard and a chessboard.
   - **Maple Court:** two houses facing each other across a cul-de-sac, with staggered trucks, side yards and backyards for flanking, and trampolines up to the roofs.
   - **Sunstone:** a desert market town with three lanes (a long road, a mid street with an arch choke, and a covered bazaar) crossing at a central plaza, plus rooftops and walled team bases.
   - **Saltworks:** a 5v5 plant & defuse map in a coastal salt works, with two sites (a boiling-house yard and a sunken boat slip) linked by a terraced mid courtyard.
   - **Drill Hall:** a compact, mirrored indoor warehouse for 1v1 and 2v2. Plywood and drywall can be shot through; concrete and steel stop bullets.
 - **Modes:**
+  - **Takeover:** up to 8 v 8 over five zones, on the two toy-scale maps. Every zone you hold pays a point a second and the centre pays double; first to 1500.
   - **Free For All:** first to 20 kills.
   - **Team Deathmatch:** first team to 40 kills.
   - **Capture the Flag:** 3 captures wins. Dropped flags return after 15 seconds, and you can't blink while carrying the flag.
   - **Plant & Defuse:** attackers carry a charge to one of two sites and defenders stop or defuse it. One life per round, money and a buy menu between rounds, and sides swap at half time.
+- **Music:** synthesised live in the browser, with layers that come in as the fight heats up
 - **HUD:** round timer, respawns, score, kill streaks, kill feed and scoreboard, plus a **minimap**:
   - Teammates are always shown.
   - Enemies appear only while you can see them.

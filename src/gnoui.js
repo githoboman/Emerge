@@ -9,6 +9,7 @@ import {
   createWagerRoomOnChain, joinWagerRoomOnChain, reportWagerWinnerOnChain, cancelWagerRoomOnChain,
 } from './gno.js';
 import { COLORS } from './config.js';
+import { CLASSIC_MAPS } from './maps/index.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,6 +24,8 @@ function genRoomCode() {
   for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
   return out;
 }
+
+const CHAIN_OK = (map, mode) => CLASSIC_MAPS.includes(map) && ['ffa', 'tdm', 'ctf', 'plant'].includes(mode);
 
 export function initGnoUi(hooks) {
   let pickColor = hooks.getColor();
@@ -277,6 +280,7 @@ export function initGnoUi(hooks) {
 
   $('wg-create').onclick = (e) => busy(e.currentTarget, async () => {
     const sel = hooks.getSelection();
+    if (!CHAIN_OK(sel.map, sel.mode)) { msg('Wagers run on the four classic maps in FFA, TDM, CTF or Plant. Pick one on the Play screen first.'); return; }
     let room = (($('wg-room') && $('wg-room').value) || sel.room || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
     if (!room || room.length < 2) room = genRoomCode();
     if ($('wg-room')) $('wg-room').value = room;
@@ -337,6 +341,8 @@ export function initGnoUi(hooks) {
   return {
     async onMatchEnd(res, game) {
       if (!store.get('gnoAuto', true)) return;
+      // the deployed contract only knows the classic maps and modes, and would reject anything else
+      if (!CHAIN_OK(res.map, res.mode)) return;
       const say = (t, c) => game && game.hud && game.hud.feedText(t, c);
       let w = getWalletState();
       if (!w.connected) {
