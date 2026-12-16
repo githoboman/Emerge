@@ -2,19 +2,18 @@
 
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
-- **Play in Browser:** https://fast-na-ana.github.io/emerge/
-- **Live Gno.land Realm (`onyx-1` v2):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
-- **Download Android App:** **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Live Gno.land Realm (`onyx-1` v2):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
+- **Download Android App:** **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.0.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
-- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
+- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), Hornet SMG, Breacher-8 pump shotgun, LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm, Hammer .50 heavy pistol and the Arc Knife (one hit kills). Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
 - **Characters:** ten to choose from (a fox, a bee, a garden gnome, an axolotl, a mushroom and more), each with its own body, hands and secondary motion. The choice is cosmetic: everyone has the same hitbox and speed.
 - **World interactions** (on the two toy-scale maps): ziplines, bouncers, puffballs that explode and set each other off, pickups (health, utility, and a damage-boosting Sugar Rush), and loose props you can kick and shoot around (Rapier physics, visual only)
@@ -37,7 +36,7 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
   - Enemies appear only while you can see them.
   - Teammates' death spots are marked.
   - Press **M** for the full-screen map.
-- **Bots:** 0–9 bots at Easy, Medium, Hard or Legendary. They pathfind, strafe, jump, throw grenades and knife you up close (see [Bot AI](#bot-ai))
+- **Bots:** 0–15 bots at Easy, Medium, Hard or Legendary. They pathfind, push or hold depending on their gun, take cover when hurt, throw grenades and knife you up close (see [Bot AI](#bot-ai))
 - **Multiplayer:** peer-to-peer, with no game server. Create a room and share the link (see [How multiplayer works](#how-multiplayer-works))
 
 ## How multiplayer works
@@ -81,7 +80,7 @@ Emerge has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobil
 | Space | Jump. Press again in the air to double jump. Hold it to bunny hop |
 | Shift / C | Crouch. Slides if you're running |
 | LMB / RMB | Fire / aim down sights |
-| 1, 2, 3, 4, wheel | Rifle / sniper / pistol / knife |
+| 1, 2, 3, wheel | Primary / sidearm / knife |
 | V | Quick knife |
 | H | Show or hide the in-game help |
 | R | Reload |
@@ -102,7 +101,7 @@ The Android app and mobile browsers use a dedicated **landscape multi-touch HUD*
 | **Touch Look** | Right 60% of screen | Drag anywhere outside buttons to aim & turn (also works while holding **FIRE**) |
 | **FIRE** | Bottom-right (large red button) | Hold to shoot; drag finger while firing to track moving targets |
 | **AIM** | Above FIRE | Tap to toggle Aim Down Sights / sniper scope |
-| **JUMP** | Bottom-right (green button) | Tap to jump / double jump, hold to bunny hop |
+| **JUMP** | Bottom-right (yellow button) | Tap to jump / double jump, hold to bunny hop |
 | **SLIDE** | Left of FIRE | Hold to crouch or slide while running |
 | **RELOAD** | Right of AIM | Reload current weapon |
 | **SWAP** | Secondary cluster | Cycle between primary, sidearm, and knife |
@@ -128,6 +127,8 @@ Plug in or pair a controller and the game says so, in the browser and in the And
 | D-pad Right | Inspect · plant · defuse (hold) |
 | View / Start | Scoreboard (hold) / pause |
 
+Touch and controllers get light **aim assist** (switch it off in Settings). It never works with a mouse or through walls, and it does not change where shots land.
+
 In menus the left stick or D-pad moves the highlight, **A** selects, **B** goes back, **LB / RB** switch tabs and **Start** plays.
 
 ## First person or third person
@@ -142,11 +143,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK)
+- **Direct Download:** **[Download emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (3.4 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -206,7 +207,7 @@ Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs
 
 - **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge_elo` (v2 deployed on `onyx-1` at height `1905247`; v1 at `1788550`) — deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **6 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`) and **5 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`), verified with `gno test`.
 - **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge` (v2 deployed on `onyx-1` at height `1905254`; v1 at `1788553`)
-  - **Live gnoweb**: https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
+  - **Live gnoweb**: https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
   - **RPC Endpoint**: `https://rpc.onyx.testnets.gno.land` (fallback: `https://gno.rpc.testnet.cumulo.me`, `chain-id: onyx-1`)
   - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?clans`, `?bounty`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
   - **On-Chain Clans & Squad Leaderboard (`[TAG]`)**: players create or join 2–5 character clans (`CreateClan`, `JoinClan`, `LeaveClan`) whose members' combined ELO ranks on `GetClansJSON()` and `?clans`.

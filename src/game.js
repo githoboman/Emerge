@@ -1724,7 +1724,7 @@ export class Game {
     else if (L.alive) {
       if (blinkActive) prompt = `Press ${h.kb('blink')} to WARP to your disc`;
       else if (W.mag && L.mag[L.weapon] === 0 && !reloading) prompt = `Press ${h.kb('reload')} to reload`;
-      else if (this.match.phase === 'warmup' && this.match.round === 1) prompt = `Press ${h.kb('help')} for controls &amp; abilities`;
+      else if (this.match.phase === 'warmup' && this.match.round === 1 && !document.body.classList.contains('touch')) prompt = `Press ${h.kb('help')} for controls &amp; abilities`;
     }
     h.prompt(prompt);
     if (this.helpUntil !== Infinity && this.time > this.helpUntil) { this.helpShown = false; this.helpUntil = Infinity; }

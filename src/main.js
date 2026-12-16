@@ -401,7 +401,8 @@ $('copy-code').onclick = async () => {
 };
 $('copy-link').onclick = async () => {
   const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  const link = isNative && game && game.roomCode ? `${PUBLIC_URL}?room=${game.roomCode}` : location.href;
+  const code = game && game.roomCode;
+  const link = isNative && code ? (PUBLIC_URL ? `${PUBLIC_URL}?room=${code}` : `Join my Emerge room. Code: ${code}`) : location.href;
   try { await navigator.clipboard.writeText(link); $('copy-link').textContent = 'COPIED ✓'; } catch { $('copy-link').textContent = link; }
   setTimeout(() => $('copy-link').textContent = 'COPY INVITE LINK', 1500);
 };

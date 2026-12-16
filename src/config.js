@@ -141,4 +141,6 @@ export const COLORS = ['#ff5a5f', '#3ec1ff', '#ffd23f', '#7bdb6a', '#c77dff', '#
 // { urls: 'turn:global.relay.metered.ca:80', username: '…', credential: '…' } (free tiers exist).
 export const NET = { turn: [] };
 
-export const PUBLIC_URL = 'https://fast-na-ana.github.io/emerge/';
+// Where the browser version is hosted, e.g. 'https://you.github.io/emerge/'. The Android app puts it in invite links;
+// while it is empty the app shares the room code instead, which works on its own.
+export const PUBLIC_URL = '';

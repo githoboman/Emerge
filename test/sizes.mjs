@@ -1,7 +1,7 @@
 // Opens every screen at many sizes and reports anything cut off, hidden behind something else or scrolling sideways.   node test/sizes.mjs [names]
 import { open, sleep } from './_shot.mjs';
 const want = process.argv.slice(2), T = true;
-const SIZES = [['phone568', 568, 320, T], ['phone667', 667, 375, T], ['phone740', 740, 360, T], ['phone844', 844, 390, T], ['phone932', 932, 430, T], ['tabletP', 768, 1024, T, T], ['tabletL', 1024, 768, T], ['ipadProL', 1366, 1024, T], ['small', 960, 600], ['laptop', 1280, 720], ['laptop2', 1366, 768], ['hd', 1920, 1080], ['ultra', 2560, 1080], ['window', 720, 900]];
+const SIZES = [['phone568', 568, 320, T], ['phone667', 667, 375, T], ['phone740', 740, 360, T], ['phone844', 844, 390, T], ['phone932', 932, 430, T], ['tabletP', 768, 1024, T, T], ['tabletL', 1024, 768, T], ['ipadProL', 1366, 1024, T], ['small', 960, 600], ['laptop', 1280, 720], ['laptop2', 1366, 768], ['hd', 1920, 1080], ['ultra', 2560, 1080], ['qhd', 2560, 1440], ['window', 720, 900]];
 const { b, p } = await open('test&nopreview', 1280, 720); let bad = 0;
 const audit = (ids, inside) => p.evaluate((ids, inside) => {
   const W = innerWidth, H = innerHeight, vis = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.05) return false; } const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };

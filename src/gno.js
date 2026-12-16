@@ -19,7 +19,7 @@ export const NETWORKS = {
     label: 'Onyx Testnet (v2)',
     eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/v2/emerge_elo`,
     realmPath: `gno.land/r/${DEPLOYER_ADDR}/v2/emerge`,
-    gnowebUrl: `https://onyx.gno.land/r/${DEPLOYER_ADDR}/v2/emerge`,
+    gnowebUrl: `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/v2/emerge`,
     faucetUrl: 'https://faucet.gno.land',
     rpcEndpoints: [
       'https://rpc.onyx.testnets.gno.land',
