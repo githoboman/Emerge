@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# called from the page, so R8 cannot see that it is used
+-keepattributes JavascriptInterface
+-keepclassmembers class com.emerge.game.** {
+    @android.webkit.JavascriptInterface <methods>;
+}

@@ -13,6 +13,8 @@ import { Minimap } from './minimap.js';
 import { makeMoveState, emptyInput, stepMovement, findFreeSpot } from './movement.js';
 import { Avatar } from './avatar.js';
 import { ViewModel, setHands } from './viewmodel.js';
+import { ThirdPerson } from './thirdperson.js';
+import { setReflections } from './surface.js';
 import { Effects } from './effects.js';
 import { Hud } from './hud.js';
 import { sfx, setListener } from './audio.js';
@@ -73,6 +75,7 @@ export class Game {
     this.minimap = new Minimap(this);
     this._makeProps();
 
+    this.tp = new ThirdPerson(this);
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.zones = this._makeZones();
     this.panelOpen = null;
@@ -183,7 +186,7 @@ export class Game {
   _applyEnv() {
     const e = this.map.env, u = this.sky.material.uniforms;
     u.top.value.set(e.top); u.mid.value.set(e.mid); u.bot.value.set(e.bot);
-    this.scene.fog.color.set(e.fog);
+    this.scene.fog.color.set(e.fog); setReflections(e.mid, e.hemiGround);
     this.hemi.color.set(e.hemiSky); this.hemi.groundColor.set(e.hemiGround);
     this.sun.color.set(e.sun); this.sun.intensity = e.sunI;
     this.scene.fog.near = e.fogNear || 45; this.scene.fog.far = e.fogFar || 140; this.hemi.intensity = e.hemiI || 1.25; u.disc.value = e.sunDisc ?? 1;
@@ -629,7 +632,7 @@ export class Game {
 
     if (n === 1) this.effects.tracer(from, first.point);
     sfx.shot(p.weapon, p.isLocal ? null : this.posOf(p));
-    if (!p.isLocal && p.avatar) { this.effects.muzzleFlash(from, W.heavy || n > 1 ? 0.8 : 0.5); p.avatar.shoot(); }
+    if (p.avatar && (!p.isLocal || this.tp.on)) { this.effects.muzzleFlash(from, W.heavy || n > 1 ? 0.8 : 0.5); p.avatar.shoot(); }
     for (const [t, h] of hits) {
       if (!t.isLocal) this.effects.blood(h.point, t.color);
       this.applyHit(p, t, Math.round(h.dmg), h.head, p.weapon);
@@ -711,7 +714,7 @@ export class Game {
       if (dist < bestD) { bestD = dist; best = o; }
     }
     sfx.swing(p.isLocal ? null : this.posOf(p));
-    if (!p.isLocal && p.avatar) p.avatar.melee();
+    if (p.avatar) p.avatar.melee();
     if (this.net && (p.isLocal || p.isBot)) this.net.send('melee', { id: p.id });
     if (best) {
       const bp = this.posOf(best);
@@ -809,7 +812,7 @@ export class Game {
     const id = this.selfId + ':' + (this.nextProjId++);
     const pr = this.spawnProjectile({ id, kind: 'nade', owner: p.id, pos, vel: v, fuse: GRENADE.fuse, auth: true });
     // local thrower: the grenade leaves the viewmodel hand ~0.1 s in; hide the world copy until then (spawn is not delayed)
-    if (p.isLocal) { pr.hideT = 0.1; pr.mesh.visible = false; this.vm.throwItem('nade'); }
+    if (p.isLocal) { pr.hideT = 0.1; pr.mesh.visible = false; this.vm.throwItem('nade'); if (p.avatar) p.avatar.toss(); }
     if (this.net) this.net.send('nade', { id, o: p.id, p: pos.map(r2), v: v.map(r2) });
     sfx.throw(p.isLocal ? null : p.ms ? p.ms.pos : p.rpos);
   }
@@ -825,7 +828,7 @@ export class Game {
     const v = d.map(x => x * BLINK.throwSpeed);
     const id = this.selfId + ':' + (this.nextProjId++);
     p.blink = this.spawnProjectile({ id, kind: 'blink', owner: p.id, pos, vel: v, fuse: BLINK.life, auth: true, color: p.color });
-    if (p.isLocal) { p.blink.hideT = 0.08; p.blink.mesh.visible = false; this.vm.throwItem('blink'); }
+    if (p.isLocal) { p.blink.hideT = 0.08; p.blink.mesh.visible = false; this.vm.throwItem('blink'); if (p.avatar) p.avatar.toss(); }
     sfx.throw(null);
   }
 
@@ -1369,9 +1372,13 @@ export class Game {
     const pressed = inputActive ? inp.pressed : new Set();
 
     // aim includes recoil
-    const aimPitch = this.view.pitch + this.view.recoil;
-    const aimYaw = this.view.yaw + this.view.recoilYaw;
+    if (pressed.has('KeyT') && this.opts.onView) this.opts.onView(this.settings.view === 'tp' ? 'fp' : 'tp');
+    this.tp.sync();
+    let aimPitch = this.view.pitch + this.view.recoil;
+    let aimYaw = this.view.yaw + this.view.recoilYaw;
     L.yaw = this.view.yaw; L.pitch = aimPitch;
+    // third person: shots still leave from the character, aimed at whatever the crosshair is on
+    if (this.tp.on && L.alive) [aimYaw, aimPitch] = this.tp.aim(aimYaw, aimPitch);
 
     // --- panels (B): loadout picker, or the buy menu in plant mode
     if (pressed.has('KeyB')) {
@@ -1416,7 +1423,7 @@ export class Game {
         inp.clickL = false;
       } else if (wantFire && this.match.phase !== 'end') {
         if (this.canShoot(L)) {
-          const muzzle = this._vmMuzzleWorld();
+          const muzzle = this.tp.on && !this.scoped ? this.tp.muzzle() : this._vmMuzzleWorld();
           if (this.time - (L.lastShotT ?? -9) > (W.sprayReset || 0.3)) L.spray = 0;
           this.fire(L, aimYaw, aimPitch, this.adsAccuracy(L, this.view.ads), muzzle);
           if (!W.auto || Math.random() < 0.35) this.effects.muzzleSmoke(muzzle, this.forward(aimYaw, aimPitch), !!(W.heavy || W.pellets || W.scope));
@@ -1541,13 +1548,15 @@ export class Game {
       if (p.isLocal) continue;
       if (!p.ms) this._interpRemote(p);
       const pos = this.posOf(p), c = this.camera.position, near = Math.hypot(pos[0] - c.x, pos[2] - c.z) < (p._shadow === false ? 24 : 28);
-      if (near !== p._shadow || p._shadowAv !== p.avatar) { p._shadow = near; p._shadowAv = p.avatar; p.avatar.root.traverse(o => { if (o.isMesh && o !== p.avatar.tag) o.castShadow = near; }); }   // far characters skip the shadow pass
+      if (near !== p._shadow || p._shadowAv !== p.avatar) { p._shadow = near; p._shadowAv = p.avatar; p.avatar.root.traverse(o => { if (o.isMesh && !o.userData.strands) o.castShadow = near; }); }   // far characters skip the shadow pass
+      const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; p.avatar.setDetail(ql !== 'low' && d < (ql === 'high' ? 13 : 8) ? 2 : d < (ql === 'low' ? 5 : 14) ? 1 : 0); }
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
-      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon });
+      p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil });
     }
 
     this._updateCamera(dt, mdx, mdy);
+    this.tp.update(dt);
     this.effects.update(dt, this.camera.position);
     this.brk.update(dt); this.inter.update(dt); this.toys.update(dt);
     if (this.zones) this.zones.update(dt);
@@ -1606,6 +1615,7 @@ export class Game {
       this.scoped = !!Wc.scope && v.ads > 0.85;
       const adsMul = Wc.scope ? (this.scoped ? Wc.adsFov : 1 + (0.8 - 1) * v.ads) : 1 + (Wc.adsFov - 1) * v.ads;
       cam.fov = (baseFov + v.fovKick * (1 - v.ads)) * adsMul;
+      if (this.tp.on) this.tp.place(cam, v, Wc, dt);
       this.vm.update(dt, { ads: v.ads > 0.5, speed: sp, onGround: L.ms.onGround, mouseDX: mdx, mouseDY: mdy, sliding: L.ms.sliding, vy: L.ms.vel[1] });
       this.deathCam = null;
     } else if (this.plant && this._spectate(dt)) {
@@ -1673,7 +1683,7 @@ export class Game {
       blink: blinkActive ? 'active' : L.blinkCd > 0 ? 'cooldown' : 'ready', blinkPct: L.blinkCd / BLINK.cooldown, blinkCd: L.blinkCd,
       knifeReady: this.time >= L.nextMelee,
     });
-    h.setCrosshair(this.spreadFor(L, this.adsAccuracy(L, this.view.ads)), L.alive && this.view.ads < 0.6, L.weapon === 'knife');
+    h.setCrosshair(this.spreadFor(L, this.adsAccuracy(L, this.view.ads)), L.alive && (this.tp.on ? !this.scoped : this.view.ads < 0.6), L.weapon === 'knife');
     h.setScope(!!this.scoped, this.time < L.nextShot);
     h.setLowHealth(L.alive && L.hp < 20, L.hp);
     h.setStreak(L.streak);
@@ -1760,7 +1770,7 @@ export class Game {
     r.autoClear = false;
     r.clear();
     r.render(this.scene, this.camera);
-    if (this.local.alive && !this.scoped) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
+    if (this.local.alive && !this.scoped && !this.tp.on) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
   }
 
   dispose() {

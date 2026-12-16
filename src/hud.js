@@ -68,7 +68,7 @@ export class Hud {
   }
   show(v) { this.el.style.display = v ? 'block' : 'none'; }
   // current key labels per action (from the player's keybinds)
-  key(id) { return (this.keys && this.keys[id]) || ({ use: 'F', buy: 'B', drop: 'X', reload: 'R', blink: 'Q', grenade: 'G', quickknife: 'V', help: 'H', map: 'M', scores: 'TAB', back2: 'ENTER', jump: 'SPACE', crouch: 'SHIFT', left: 'A', right: 'D', primary: '1', sidearm: '2', knife: '3' }[id]); }
+  key(id) { return (this.keys && this.keys[id]) || ({ use: 'F', buy: 'B', drop: 'X', reload: 'R', blink: 'Q', grenade: 'G', quickknife: 'V', help: 'H', map: 'M', scores: 'TAB', back2: 'ENTER', jump: 'SPACE', crouch: 'SHIFT', left: 'A', right: 'D', primary: '1', sidearm: '2', knife: '3', view: 'T', aim: 'RMB', fire: 'LMB' }[id]); }
   kb(id) { return `<kbd>${esc(this.key(id))}</kbd>`; }
   setKeys(labels) {
     this.keys = labels; this.dropKey = this.key('drop');
@@ -79,14 +79,14 @@ export class Hud {
     $('help').innerHTML = `<h4>HOW TO PLAY <span>${esc(this.key('help'))} to hide</span></h4><ul>
       <li>${kb('jump')} jump · tap again in air = <b>double jump</b> · hold to <b>bunny hop</b></li>
       <li>${kb('crouch')} while running = <b>slide</b> (speed boost). Jump out of a slide to keep it</li>
-      <li>${kb('left')}/${kb('right')} + mouse turn in the air = <b>air strafe</b> for more speed</li>
+      <li>${kb('left')}/${kb('right')} + turn in the air = <b>air strafe</b> for more speed</li>
       <li>${kb('grenade')} <b>Frag grenade</b> · blast knocks you back</li>
       <li>${kb('blink')} <b>Blink</b> · throw the disc, press ${kb('blink')} again to <b>teleport</b> to it</li>
       <li>${kb('quickknife')} <b>Quick knife</b> · very close range · one hit = one kill</li>
-      <li>${kb('primary')} primary · ${kb('sidearm')} sidearm · ${kb('knife')} knife · <kbd>RMB</kbd> aim / scope · ${kb('reload')} reload</li>
+      <li>${kb('primary')} primary · ${kb('sidearm')} sidearm · ${kb('knife')} knife · ${kb('aim')} aim / scope · ${kb('reload')} reload</li>
       <li>${kb('use')} next to a post = <b>zipline</b> · red mushrooms and tape rolls <b>bounce</b> you · puffballs and crackers <b>explode</b> when shot</li>
       <li>${kb('buy')} loadout / buy menu · ${kb('use')} inspect, plant, defuse · ${kb('drop')} drop the charge</li>
-      <li>${kb('scores')} scores · ${kb('map')} big map · rebind keys in the menu's Controls tab</li>
+      <li>${kb('view')} first / third person · ${kb('scores')} scores · ${kb('map')} big map · rebind keys in the menu's Controls tab</li>
     </ul>`;
   }
   // owned weapons in key order (1 primary, 2 sidearm, 3 knife)

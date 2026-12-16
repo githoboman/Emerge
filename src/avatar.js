@@ -1,20 +1,16 @@
 // Animated character: one procedural, direction-aware rig that every member of the cast hangs off.
 import * as THREE from 'three';
-import { mergeByMaterial, bakeVertexColors } from './merge.js';
 import { CHARACTERS, charOf, dress } from './characters.js';
+import { fusePart } from './sculpt.js';
+import { CHAR_MAT, strandMesh } from './surface.js';
+import { worldGun } from './viewmodel.js';
 
-const VC_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.04 });
 
 const shared = {};
 function mat(color, emissive, extra = {}) {
   const k = color + (emissive || '') + JSON.stringify(extra);
   if (!shared[k]) shared[k] = new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.1, emissive: emissive || '#000', emissiveIntensity: emissive ? 1.3 : 0, ...extra });
   return shared[k];
-}
-function box(parent, w, h, d, m, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh);
-  return mesh;
 }
 function group(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -36,11 +32,32 @@ export function makeNameTag(text, color) {
 
 const POSE_KEYS = ['hipY', 'lean', 'side', 'twist', 'thL', 'thR', 'knL', 'knR', 'thLz', 'thRz'];
 
+// where each weapon sits and where the hands go (weapon space, before scaling)
+const GUN = 0.84;
+const HOLD = {
+  rifle: { r: [0, -0.09, 0.065], l: [-0.008, -0.055, -0.38] }, sniper: { r: [0, -0.08, 0.1], l: [0, -0.03, -0.36] }, smg: { r: [0, -0.08, 0.03], l: [-0.004, -0.06, -0.31] },
+  shotgun: { r: [0, -0.08, 0.115], l: [-0.006, -0.03, -0.38] }, pistol: { r: [0, -0.075, 0.04], l: [-0.03, -0.085, 0.035], z: -0.2 }, hcannon: { r: [0, -0.08, 0.04], l: [-0.034, -0.085, 0.035], z: -0.2 },
+  knife: { r: [0, 0, 0.02], l: null, z: -0.16 },
+};
+const UPPER = 0.29, LOWER = 0.285;
+const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), M1 = new THREE.Matrix4(), HALF = new THREE.Quaternion();
+
+// two-bone IK: put the hand of `arm` at point t (torso space), elbow swinging towards `hint`
+function reach(arm, t, hint) {
+  const d = V1.copy(t).sub(arm.sh.position), L = Math.min(d.length(), UPPER + LOWER - 0.004); d.normalize();
+  const ca = (UPPER * UPPER + L * L - LOWER * LOWER) / (2 * UPPER * L), a = Math.acos(Math.max(-1, Math.min(1, ca)));
+  const n = V2.copy(hint).addScaledVector(d, -hint.dot(d)).normalize();                // elbow direction, square to the reach
+  const up = V3.copy(d).multiplyScalar(Math.cos(a)).addScaledVector(n, Math.sin(a)).negate();   // local +Y runs from elbow to shoulder
+  const x = V4.copy(n).cross(d).normalize();
+  M1.makeBasis(x, up, n.copy(x).cross(up)); arm.sh.quaternion.setFromRotationMatrix(M1);
+  const cb = (UPPER * UPPER + LOWER * LOWER - L * L) / (2 * UPPER * LOWER);
+  arm.el.rotation.set(Math.PI - Math.acos(Math.max(-1, Math.min(1, cb))), 0, 0);
+}
+
 export class Avatar {
-  constructor(color, name, char = 'hopbot') {
+  constructor(color, name, char = 'hopbot', bust = false) {
     this.color = color;
     this.char = charOf(char);
-    const plate = mat(color), dark = mat('#14161b');
     this.root = new THREE.Group();
     this.body = group(this.root);                        // falls over on death
     this.hips = group(this.body, 0, 0.9, 0);
@@ -51,47 +68,26 @@ export class Avatar {
     this.arms = [-1, 1].map(sx => { const sh = group(this.torso, sx * 0.31, 0.42, 0); return { sh, el: group(sh, 0, -0.29, 0) }; });
     dress(this, CHARACTERS[this.char], mat, color, mat('#0b0c10', color));
     // weapon pivot at chest
-    this.gunPivot = group(this.torso, 0.05, 0.3, -0.18);
-    this.rifle = group(this.gunPivot);
-    box(this.rifle, 0.07, 0.11, 0.62, dark, 0, 0, -0.22);
-    box(this.rifle, 0.075, 0.03, 0.3, plate, 0, -0.02, -0.38);
-    box(this.rifle, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.12);
-    box(this.rifle, 0.05, 0.05, 0.06, dark, 0, 0.08, -0.1);
-    this.pistol = group(this.gunPivot);
-    box(this.pistol, 0.05, 0.08, 0.24, dark, 0, 0, -0.26);
-    box(this.pistol, 0.052, 0.02, 0.18, plate, 0, 0.045, -0.26);
-    this.sniper = group(this.gunPivot);
-    box(this.sniper, 0.07, 0.1, 0.6, dark, 0, 0, -0.2);
-    box(this.sniper, 0.03, 0.03, 0.42, dark, 0, 0.01, -0.68);
-    box(this.sniper, 0.06, 0.06, 0.26, plate, 0, 0.09, -0.16);
-    box(this.sniper, 0.05, 0.14, 0.08, dark, 0, -0.11, -0.08);
-    this.smg = group(this.gunPivot);
-    box(this.smg, 0.07, 0.1, 0.4, dark, 0, 0, -0.18);
-    box(this.smg, 0.075, 0.03, 0.16, plate, 0, 0.055, -0.18);
-    box(this.smg, 0.04, 0.16, 0.05, dark, 0, -0.12, -0.2);
-    box(this.smg, 0.03, 0.03, 0.1, dark, 0, 0.01, -0.43);
-    this.shotgun = group(this.gunPivot);
-    box(this.shotgun, 0.07, 0.1, 0.36, dark, 0, 0, -0.1);
-    box(this.shotgun, 0.035, 0.035, 0.5, dark, 0, 0.025, -0.48);
-    box(this.shotgun, 0.06, 0.05, 0.18, plate, 0, -0.035, -0.42);
-    box(this.shotgun, 0.05, 0.14, 0.07, dark, 0, -0.1, -0.02);
-    this.hcannon = group(this.gunPivot);
-    box(this.hcannon, 0.06, 0.1, 0.3, dark, 0, 0, -0.28);
-    box(this.hcannon, 0.064, 0.03, 0.22, plate, 0, 0.055, -0.28);
-    this.knife = group(this.gunPivot);
-    box(this.knife, 0.025, 0.04, 0.12, dark, 0.12, -0.05, -0.18);
-    box(this.knife, 0.012, 0.05, 0.22, mat('#c9d1db', null, { metalness: 0.9, roughness: 0.2 }), 0.12, -0.04, -0.34);
+    this.gunPivot = group(this.torso, 0.1, 0.33, -0.1); this.gunPivot.rotation.order = 'YXZ';
+    this.guns = {};
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
     this.tag = makeNameTag(name, color);
     this.tag.position.y = 2.35;
     this.root.add(this.tag);
 
-    // collapse ~45 boxes into one mesh per animated part (big draw-call saving)
-    bakeVertexColors(this.root, VC_MAT, o => o.material.emissiveIntensity > 0 || o.material.metalness > 0.5);
-    mergeByMaterial(this.root);
-    const shadowParts = new Set([this.hips, this.torso, this.head, ...this.legs.flatMap(l => [l.th, l.kn]), this.tail]);
-    this.root.traverse(o => { if (o.isMesh) o.castShadow = shadowParts.has(o.parent) && o.material === VC_MAT; });
+    // fuse each animated part into one sculpted mesh, with fur strands as a second, close-up-only mesh
+    const tint = new THREE.Color(color), parts = []; this.strands = []; this.lod = [[], []];
+    (bust ? this.head : this.root).traverse(o => { if (o.children.some(c => c.isMesh)) parts.push(o); });
+    if (bust) for (const o of [this.hips, this.torso]) for (const c of [...o.children]) if (c.isMesh) o.remove(c);
+    parts.forEach((o, i) => {
+      const key = this.char + (bust ? 'b' : '') + i, f = fusePart(o, key, tint, CHAR_MAT); if (!f) return;
+      const lo = bust ? null : fusePart(o, key, tint, CHAR_MAT, true);
+      for (const m of f.mesh.userData.parts) o.remove(m);
+      [f, lo].forEach((q, j) => { if (!q) return; q.mesh.userData.parts = null; q.mesh.castShadow = true; q.mesh.visible = j === 0; o.add(q.mesh); this.lod[j].push(q.mesh); });
+      if (f.hair) { const h = strandMesh(f.mesh, f.hair); h.visible = false; o.add(h); this.strands.push(h); }
+    });
+    this.hand = { l: new THREE.Vector3(), r: new THREE.Vector3() }; this.handed = false;
 
     this.phase = 0;
     this.pose = Object.fromEntries(POSE_KEYS.map(k => [k, 0]));
@@ -108,6 +104,18 @@ export class Avatar {
 
   shoot() { this.kick = 1; }
   melee() { this.meleeT = 0.32; }
+  toss() { this.tossT = 0.36; }
+  // 2: sculpted body with fur strands, 1: without strands, 0: the light far-away version
+  setDetail(n) {
+    if (this._det === n) return;
+    this._det = n; for (const h of this.strands) h.visible = n > 1;
+    if (this.lod[1].length) { for (const m of this.lod[0]) m.visible = n > 0; for (const m of this.lod[1]) m.visible = n < 1; }
+  }
+  _gun(id) {
+    if (!HOLD[id]) return null;
+    if (!this.guns[id]) { const w = worldGun(id, this.color, CHAR_MAT); w.mesh.scale.setScalar(GUN); this.gunPivot.add(w.mesh); this.guns[id] = w; }
+    return this.guns[id];
+  }
 
   // st: {pos, yaw, pitch, vel, crouched, airborne, sliding, alive, weapon}
   update(dt, st) {
@@ -175,31 +183,32 @@ export class Avatar {
     this.head.rotation.x = Math.max(-0.6, Math.min(0.6, st.pitch * 0.5));
 
     // ---- weapon + arms follow aim pitch
-    if (st.weapon !== this.weapon) this.weapon = st.weapon;
-    for (const w of ['rifle', 'pistol', 'sniper', 'smg', 'shotgun', 'hcannon']) this[w].visible = st.weapon === w && !(this.meleeT > 0);
-    this.knife.visible = st.weapon === 'knife' || this.meleeT > 0;
+    const melee = this.meleeT > 0, show = melee ? 'knife' : st.weapon, gun = this._gun(show), hold = HOLD[show];
+    if (show !== this.shown) { this.shown = show; for (const k in this.guns) this.guns[k].mesh.visible = k === show; if (gun) this.muzzle.position.copy(gun.muzzle).multiplyScalar(GUN); }
     this.kick = Math.max(0, this.kick - dt * 10);
+    if (melee) this.meleeT -= dt;
+    if (this.tossT > 0) this.tossT -= dt;
+    this.load = lerp(this.load || 0, st.reload ? 1 : 0, Math.min(1, dt * 9));
     const aim = st.pitch - P.lean; // keep the gun on the aim line, compensating torso lean
-    this.gunPivot.rotation.set(aim, 0, 0);
-    this.gunPivot.position.z = -0.18 + this.kick * 0.06;
-    const [AL, AR] = this.arms;
-    let meleeSwing = 0;
-    if (this.meleeT > 0) { this.meleeT -= dt; meleeSwing = Math.sin((1 - this.meleeT / 0.32) * Math.PI); }
-    const armUp = 1.2 + aim;
-    if (st.weapon === 'knife' || this.meleeT > 0) {
-      AR.sh.rotation.set(0.5 + meleeSwing * 1.4 + Math.sin(ph) * -0.3 * amp, 0, -0.1 - meleeSwing * 0.5);
-      AR.el.rotation.set(0.6 - meleeSwing * 0.4, 0, 0);
-      AL.sh.rotation.set(Math.sin(ph) * 0.5 * amp, 0, 0.12); AL.el.rotation.set(0.3, 0, 0);
-    } else {
-      AR.sh.rotation.set(armUp, 0, -0.18);
-      AR.el.rotation.set(0.45, 0, 0);
-      AL.sh.rotation.set(armUp + 0.1, 0, 0.42);
-      AL.el.rotation.set(0.75, 0, 0);
-    }
-    if (st.zip) {          // both hands on the rope
-      for (const [A, s] of [[AL, -1], [AR, 1]]) { A.sh.rotation.set(2.9, 0, s * -0.12); A.el.rotation.set(0.25, 0, 0); }
-      this.gunPivot.rotation.set(-1.2, 0, 0);
-    }
+    const [AL, AR] = this.arms, hint = this._hint || (this._hint = new THREE.Vector3()), G = this.gunPivot;
+    const arc = melee ? Math.sin((1 - this.meleeT / 0.32) * Math.PI) : 0, knife = show === 'knife', two = hold && hold.l, stance = two && !hold.z ? 0.42 : two ? 0.12 : 0.2;
+    this.torso.rotation.y -= stance;                                       // bladed stance: off-hand shoulder forward
+    this.head.rotation.y = stance; this.head.rotation.order = 'YXZ';
+    G.rotation.set(aim - this.load * 0.35, stance + arc * 0.9 - (knife && melee ? 0.4 : 0), this.load * 0.5 - P.side);
+    G.position.set(two ? 0.1 : 0.2, 0.33 - this.load * 0.07 - (knife ? 0.1 : 0), -0.1 + (hold && hold.z ? hold.z : 0) + this.kick * 0.05 - arc * 0.32);
+    if (st.zip) G.rotation.set(-1.2, 0, 0);
+    if (hold) {
+      const R = this.hand.r.fromArray(hold.r).multiplyScalar(GUN).applyEuler(G.rotation).add(G.position);
+      reach(AR, st.zip ? R.set(0.12, 0.98, -0.12) : R, hint.set(0.7, -1, 0.35));
+      const Lh = this.hand.l;
+      if (st.zip) Lh.set(-0.12, 0.98, -0.12);
+      else if (this.tossT > 0) { const k = 1 - this.tossT / 0.36; Lh.set(-0.3 + k * 0.16, 0.45 + Math.sin(k * 3.1) * 0.32, 0.22 - k * 0.72); }
+      else if (two) {
+        Lh.fromArray(hold.l).multiplyScalar(GUN).applyEuler(G.rotation).add(G.position);
+        if (this.load > 0.02) { const m = this.load * (0.5 + 0.5 * Math.sin((this.t || 0) * 9)); Lh.lerp(V1.set(-0.16, -0.02, -0.16), m); }       // magazine hand works between belt and gun
+      } else Lh.set(-0.34, -0.02 + Math.abs(Math.sin(ph)) * 0.06 * amp, -0.08 + Math.sin(ph) * 0.22 * amp);
+      reach(AL, Lh, hint.set(-0.8, -1, 0.1));
+    } else for (const [A, s] of [[AL, -1], [AR, 1]]) { A.sh.rotation.set(Math.sin(ph) * 0.3 * amp, 0, s * 0.12); A.el.rotation.set(0.2, 0, 0); }
     if (st.wave) { AL.sh.rotation.set(0.25, 0, -2.5 + Math.sin(st.wave * 9) * 0.28); AL.el.rotation.set(0, 0, -0.35 + Math.sin(st.wave * 9) * 0.35); }
     // secondary motion: tails swish, wings buzz
     this.t = (this.t || 0) + dt;

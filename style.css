@@ -764,13 +764,29 @@ a.mini { text-decoration: none; display: inline-block; }
 @media (max-width: 1024px) { .gno-grid { grid-template-columns: 1fr; } }
 
 /* ---------- rotate overlay ---------- */
-#rotate-overlay { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: var(--bg); }
-.rot-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); padding: 28px 32px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
-.rot-card b { font: 800 22px var(--font-ui); color: var(--accent); }
-.rot-card span { font-size: 12px; color: var(--fg-muted); }
-@media (orientation: portrait) {
-  body.touch #rotate-overlay { display: flex; }
-}
+#rotate-overlay { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; padding: 24px; background: #8fd0ef; touch-action: none; }
+body.turn #rotate-overlay { display: flex; }
+.rot-card { width: min(340px, 100%); background: var(--paper); border: 3px solid var(--ink); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); padding: 22px 24px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.rot-card b { font: 400 25px/1.1 var(--font-big); color: var(--ink); }
+.rot-card span { font-size: 15px; line-height: 1.4; color: var(--fg-muted); }
+.rot-card .go { margin-top: 6px; }
+.rot-phone { width: 132px; height: 132px; }
+.rp { transform-origin: 60px 60px; animation: rot-turn 2.6s cubic-bezier(.6, 0, .2, 1) infinite; }
+@keyframes rot-turn { 0%, 22% { transform: rotate(0); } 55%, 88% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+
+/* ---------- controller ---------- */
+#pad-chip { margin-left: auto; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; padding: 5px 14px 5px 11px; font-weight: 750; font-size: 13px; white-space: nowrap; }
+#pad-chip::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: #2fbf63; }
+#pad-chip[hidden] { display: none; }
+#pad-toast { position: fixed; z-index: 70; left: 50%; top: 18px; transform: translate(-50%, -90px); background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow-md); padding: 10px 18px; font-weight: 800; font-size: 15px; pointer-events: none; visibility: hidden; transition: transform 220ms ease-out, visibility 220ms; }
+#pad-toast.on { transform: translate(-50%, 0); visibility: visible; } #pad-toast.good { background: #bfe8bd; }
+#pad-status { min-height: 44px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--fg-muted); } #pad-status b { color: var(--fg); } #pad-status b.ok { color: var(--leaf); }
+body.pad .padfocus { outline: 4px solid var(--sun) !important; outline-offset: 2px; box-shadow: 0 0 0 8px var(--ink) !important; }
+body.pad .seg .padfocus { outline-offset: -4px; box-shadow: inset 0 0 0 7px var(--ink) !important; }
+body.pad.ingame #touch { opacity: 0; }
+.field.view-row { display: flex; flex-direction: row; align-items: center; gap: 14px; } .view-row .lbl { margin: 0; } .view-row .seg { flex: 1; }
+.view-seg { grid-template-columns: 1fr 1fr !important; }
+#aimblock { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; text-align: center; font: 900 19px/22px var(--font-ui); color: #ff4a3d; -webkit-text-stroke: 3px rgba(0, 0, 0, 0.55); paint-order: stroke fill; display: none; pointer-events: none; }
 
 @media (max-height: 540px) {
   .field { gap: 4px; margin-bottom: 8px; }
@@ -914,3 +930,7 @@ body.touch #zonebar { top: 54px; transform: translateX(-50%) scale(0.72); transf
 /* phones: Play stays in reach however far the panel scrolls */
 @media (max-height: 540px) and (min-width: 600px) { .launch-dock { padding-bottom: 66px; } .launch-dock .play-pane .go { position: fixed; right: 14px; bottom: 10px; width: 340px; z-index: 5; } .seg button { padding: 8px 3px; font-size: 11px; } .mapbtn.classic b { font-size: 10px; } .mapbtn b { font-size: 13px; } }
 @media (max-width: 760px) { .lobby { padding-bottom: 84px; } .launch-dock .play-pane .go { position: fixed; left: 14px; right: 14px; bottom: 12px; z-index: 5; } .mapbtn.classic b { font-size: 11px; } .seg button { padding: 10px 3px; font-size: 11.5px; } }
+
+/* the touch buttons fill the gap between the score panel and the minimap, whatever the phone's width */
+.t-topbar { left: calc(max(10px, env(safe-area-inset-left)) + 280px); right: calc(max(10px, env(safe-area-inset-right)) + 118px); transform: none; justify-content: center; gap: 6px; }
+.t-top { flex: 0 1 auto; min-width: 0; padding: 0 clamp(4px, 1.3vw, 12px); white-space: nowrap; }

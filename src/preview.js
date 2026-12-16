@@ -4,6 +4,7 @@ import { World } from './physics.js';
 import { buildMap } from './maps/index.js';
 import { Avatar } from './avatar.js';
 import { CHAR_IDS } from './characters.js';
+import { setReflections } from './surface.js';
 
 // where the character stands on each map and which way they face (yaw); the camera looks back at them
 const STAGE = {
@@ -30,7 +31,7 @@ export class MenuPreview {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = this.scene = new THREE.Scene(), world = new World();
     const map = this.map = buildMap(this.mapId, world, scene, { nav: false, lite: true }), e = map.env;
-    scene.background = new THREE.Color(e.mid);
+    scene.background = new THREE.Color(e.mid); setReflections(e.mid, e.hemiGround);
     scene.fog = new THREE.Fog(e.fog, e.fogNear || 45, e.fogFar || 150);
     scene.add(new THREE.HemisphereLight(e.hemiSky, e.hemiGround, (e.hemiI || 1.25) * 1.1));
     const S = this._stand(world, STAGE[this.mapId] || STAGE.garden, map), at = this.at = S.pos;
@@ -69,20 +70,22 @@ export class MenuPreview {
   }
   _hero() {
     if (this.hero) this.hero.dispose(this.scene);
-    this.hero = new Avatar(this.color, 'You', this.char); this.hero.tag.visible = false; this.hero.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.hero = new Avatar(this.color, 'You', this.char); this.hero.tag.visible = false; this.hero.root.traverse(o => { if (o.isMesh && !o.userData.strands) o.castShadow = true; }); this.hero.setDetail(2);
     this.scene.add(this.hero.root); this.waveT = 2.6;
   }
   setHero(char, color) { const ch = char !== this.char; this.char = char; this.color = color; if (this.running) { this._hero(); if (ch) this.hop = 1; } }
 
   // one small picture per character, for the picker and the HUD
-  static portraits(color, size = 128) {
+  // (drawn a couple per frame, so the menu never stalls); each(id, url) hears about every one
+  static async portraits(color, each, go, size = 128) {
+    await new Promise(q => setTimeout(q, 350)); if (!go()) return;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
     const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(16.5, 1, 0.1, 20), out = {};
     s.add(new THREE.HemisphereLight('#ffffff', '#b9a48c', 2.2)); const l = new THREE.DirectionalLight('#fff4e0', 2.6); l.position.set(-1.5, 3, -3); s.add(l);
     cam.position.set(-0.95, 1.95, -2.9); cam.lookAt(0, 1.83, 0);
     for (const id of CHAR_IDS) {
-      const a = new Avatar(color, '', id); a.tag.visible = false; a.update(1, { ...IDLE, pos: [0, 0, 0], yaw: 0, weapon: 'none' }); a.gunPivot.visible = false; a.arms.forEach(x => { x.sh.visible = false; }); s.add(a.root);
-      r.render(s, cam); out[id] = r.domElement.toDataURL('image/png'); a.dispose(s);
+      await new Promise(q => setTimeout(q, 30)); if (!go()) break; const a = new Avatar(color, '', id, true); a.tag.visible = false; a.setDetail(2); a.update(1, { ...IDLE, pos: [0, 0, 0], yaw: 0, weapon: 'none' }); a.gunPivot.visible = false; a.arms.forEach(x => { x.sh.visible = false; }); s.add(a.root);
+      r.render(s, cam); each(id, out[id] = r.domElement.toDataURL('image/png')); a.dispose(s);
     }
     r.dispose(); r.forceContextLoss?.(); return out;
   }

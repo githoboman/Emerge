@@ -4,12 +4,12 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 
 - **Play in Browser:** https://fast-na-ana.github.io/emerge/
 - **Live Gno.land Realm (`onyx-1`):** https://onyx.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
-- **Download Android App:** **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.0.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.1.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
@@ -89,6 +89,7 @@ Emerge has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobil
 | Q (or E) | Throw the blink disc. Press again to teleport to it |
 | B | Loadout / buy menu |
 | F | Inspect · plant · defuse |
+| T | First person / third person |
 | Tab / M | Scoreboard / big map |
 
 ### Mobile App & Touch Controls
@@ -106,39 +107,46 @@ The Android app and mobile browsers use a dedicated **landscape multi-touch HUD*
 | **RELOAD** | Right of AIM | Reload current weapon |
 | **SWAP** | Secondary cluster | Cycle between primary, sidearm, and knife |
 | **NADE / BLINK / USE** | Secondary cluster | Throw frag grenade / throw & warp to blink disc / hold to plant or defuse |
-| **PAUSE / SCORES / MAP / BUY** | Top center bar | Open pause menu, hold for scoreboard, toggle full map, or open loadout/buy menu |
+| **PAUSE / SCORES / MAP / BUY / VIEW** | Top center bar | Open pause menu, hold for scoreboard, toggle full map, open loadout/buy menu, or switch first / third person |
 | **Android Back Button** | System gesture / button | Toggle pause in-game, close buy menu, or minimize app from main menu |
 
 ### Gamepad Controllers (Desktop & Mobile)
 
-Standard gamepads (Xbox, PlayStation, Bluetooth mobile controllers) work automatically via the Gamepad API. Adjust look speed under **Settings → Controller look speed**.
+Plug in or pair a controller and the game says so, in the browser and in the Android app. Browsers only reveal a pad after its first button press; the Android app notices it straight away. Xbox, PlayStation, Nintendo and common USB pads are recognised, including ones the browser cannot map by itself. While you use it, the on-screen hints show that controller's buttons; touch the mouse or the screen to switch back. If it disconnects, the game pauses. Test the buttons and set the look speed under **Settings**.
 
-| Input | Action |
+| Input | In a match |
 |---|---|
-| Left stick | Move |
-| Right stick | Look |
+| Left stick / right stick | Move / look |
 | RT / LT | Fire / aim down sights (or scope) |
 | A | Jump / double jump (hold to bunny hop) |
 | B / L3 | Crouch / slide |
-| X | Reload |
-| Y | Swap weapon |
-| LB | Frag grenade |
-| RB | Throw blink disc / warp |
+| X / Y | Reload / swap weapon |
+| LB / RB | Frag grenade / blink disc, then warp |
 | R3 | Quick knife |
-| D-pad Up / Left / Down | Primary / sidearm / knife |
+| D-pad Up / Left | Big map / loadout and buy menu |
+| D-pad Down | First person / third person |
 | D-pad Right | Inspect · plant · defuse (hold) |
-| View / Back | Scoreboard (hold) |
-| Start | Pause / resume |
+| View / Start | Scoreboard (hold) / pause |
+
+In menus the left stick or D-pad moves the highlight, **A** selects, **B** goes back, **LB / RB** switch tabs and **Start** plays.
+
+## First person or third person
+
+Pick the view next to the mode on the Play screen, in Settings, or switch at any time with **T**, the touch **VIEW** button or **D-pad Down**. In third person the camera sits over the shoulder and slides in before it can go through a wall. Shots still leave from your character and go to whatever the crosshair is on; a small ✕ appears when something is in the way. Sniper scopes zoom in as usual. Movement and hit detection are the same in both views, so players in either can share a room.
+
+## Phones
+
+Emerge is played in landscape. Open it upright on a phone and it asks you to turn the phone (with a button that does it for you where the browser allows). Turning upright during a solo match holds the match until you turn back. If a phone cannot keep up, the game lowers its drawing resolution by itself.
 
 ## Android App
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** (1.57 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** (1.57 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.0.0.apk](release/emerge-v2.0.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.1.0.apk](release/emerge-v2.1.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 

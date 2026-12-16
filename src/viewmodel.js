@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeByMaterial } from './merge.js';
+import { fusePart } from './sculpt.js';
+import { SURF } from './surface.js';
 import { WEAPONS } from './config.js';
 
 // ------------------------------------------------------------------ helpers
@@ -361,6 +363,26 @@ function buildThrowRig(P) {
   const dc = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.017, 14), P.dark); dc.rotation.x = 0.35; disc.add(dc);
   g.visible = false;
   return { g, nade, disc };
+}
+
+// The same weapons as seen in other people's hands: no arms, everything merged into one mesh.
+const BUILD = { rifle: buildRifle, sniper: buildSniper, pistol: buildPistol, smg: buildSmg, shotgun: buildShotgun, hcannon: buildHcannon, knife: buildKnife };
+const FINISH = { metal: 'metal', grey: 'metal', blade: 'metal', brass: 'metal', poly: 'paint', accent: 'paint', wood: 'leather' };
+const worldCache = new Map();
+export function worldGun(id, color, material) {
+  const key = id + color;
+  if (!worldCache.has(key)) {
+    const P = palette(color), m = BUILD[id](P), g = new THREE.Group(), skip = new Set([P.glove, P.sleeve, P.cuff, P.lens, P.dot, P.shell]);
+    m.g.updateMatrixWorld(true);
+    m.g.traverse(o => {
+      if (!o.isMesh || skip.has(o.material)) return;
+      const k = Object.keys(P).find(n => P[n] === o.material), c = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: k === 'accent' ? color : k === 'poly' ? '#2b2f37' : o.material.color }));
+      c.material.emissiveIntensity = 0; c.material.userData.surf = SURF[FINISH[k] || 'plain']; o.matrixWorld.decompose(c.position, c.quaternion, c.scale); g.add(c);
+    });
+    const muzzle = new THREE.Vector3(); m.muzzle.getWorldPosition(muzzle);
+    worldCache.set(key, { geo: fusePart(g, key, new THREE.Color(color), material).mesh.geometry, muzzle });
+  }
+  const w = worldCache.get(key); return { mesh: new THREE.Mesh(w.geo, material), muzzle: w.muzzle };
 }
 
 // ------------------------------------------------------------------ spring

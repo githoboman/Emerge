@@ -13,7 +13,7 @@ import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
 import { music } from './music.js';
 import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
-import { initGamepad, pollGamepad } from './gamepad.js';
+import { initGamepad, pollGamepad, padInfo, padActive, padLabels } from './gamepad.js';
 import { createTouchController } from './touch.js';
 import { initGnoUi } from './gnoui.js';
 
@@ -29,27 +29,36 @@ const settings = {
   sens: store.get('sens', 1), padSens: store.get('padSens', 1), touchSens: store.get('touchSens', 1),
   fov: store.get('fov', 80), volume: store.get('volume', 0.6), music: store.get('music', 0.45),
   quality: savedQuality ?? 'medium', invert: store.get('invert', false), showFps: store.get('showFps', false),
-  touch: store.get('touch', 'auto'),
+  touch: store.get('touch', 'auto'), view: store.get('view', 'fp') === 'tp' ? 'tp' : 'fp',
 };
 
+let game = null;
 let touchMode = false;
+let resScale = 1, slow = 0;   // phones only: render at a lower resolution when the GPU can't keep up
 const coarseMq = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
+// A phone or tablet, whatever its browser claims: some report a fine pointer, and iPads say they are Macs.
+function isHandheld() {
+  if (params.get('touch') === '1' || (coarseMq && coarseMq.matches)) return true;
+  if (!(navigator.maxTouchPoints > 0)) return false;
+  const ua = navigator.userAgent || '';
+  return !!(navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
 function computeTouchMode() {
-  return params.get('touch') === '1' || settings.touch === 'on' || (settings.touch === 'auto' && !!(coarseMq && coarseMq.matches));
+  return params.get('touch') === '1' || settings.touch === 'on' || (settings.touch === 'auto' && isHandheld());
 }
 function updateTouchMode() {
   touchMode = computeTouchMode();
   document.body.classList.toggle('touch', touchMode);
   if (game && touchMode) game.altInput = true;
+  if (game) applyKeyLabels();
 }
-updateTouchMode();
 if (coarseMq && coarseMq.addEventListener) coarseMq.addEventListener('change', updateTouchMode);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('test') });
 function applyQuality() {
   const dpr = window.devicePixelRatio || 1;
   const q = settings.quality;
-  renderer.setPixelRatio(q === 'low' ? Math.min(dpr, 1.25) : q === 'high' ? Math.min(dpr, 2.5) : Math.min(dpr, 2));
+  renderer.setPixelRatio((q === 'low' ? Math.min(dpr, 1.25) : q === 'high' ? Math.min(dpr, 2.5) : Math.min(dpr, 2)) * (touchMode ? resScale : 1));
   renderer.shadowMap.enabled = q !== 'low';
   renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   if (game) {
@@ -65,8 +74,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
-let game = null;
 let last = performance.now();
+updateTouchMode();
 window.__emerge = window.__hoptown = { get game() { return game; } };
 
 // ---------------------------------------------------------------- menu
@@ -89,13 +98,18 @@ function paintMenuSwatches() {
 }
 paintMenuSwatches();
 // ---- character picker
-let faces = null;
+let faces = null, faceJob = 0;
+// portraits arrive one by one once the menu is up; a new colour or a match starting cancels the rest
+function drawFaces() {
+  const job = ++faceJob; faces = {};
+  $('char-grid').innerHTML = CHAR_IDS.map(id => `<button type="button" class="face" role="radio" data-char="${id}" title="${CHARACTERS[id].name}" aria-label="${CHARACTERS[id].name}"><img alt="" hidden></button>`).join('');
+  MenuPreview.portraits(color, (id, url) => { if (job !== faceJob) return; faces[id] = url; const im = document.querySelector(`.face[data-char="${id}"] img`); if (im) { im.src = url; im.hidden = false; } if (id === hero) $('hp-face').src = url; }, () => job === faceJob).catch(e => console.warn('portraits', e));
+}
 function paintHero(recolour = false) {
   const C = CHARACTERS[hero];
   $('hero-kind').textContent = C.kind; $('hero-name').textContent = C.name; $('hero-line').textContent = C.line;
   if (!faces || recolour) {
-    try { faces = MenuPreview.portraits(color); } catch (e) { console.warn('portraits', e); faces = {}; }
-    $('char-grid').innerHTML = CHAR_IDS.map(id => `<button type="button" class="face" role="radio" data-char="${id}" title="${CHARACTERS[id].name}" aria-label="${CHARACTERS[id].name}">${faces[id] ? `<img src="${faces[id]}" alt="">` : CHARACTERS[id].name}</button>`).join('');
+    drawFaces();
   }
   document.querySelectorAll('.face').forEach(b => { const on = b.dataset.char === hero; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   $('hp-face').src = faces[hero] || '';
@@ -314,13 +328,14 @@ function commonOpts() {
   store.set('bots', +$('bots').value);
   store.set('difficulty', DIFFICULTIES[diffIdx]);
   return { name, color, char: hero, settings, bots: +$('bots').value, difficulty: DIFFICULTIES[diffIdx], map: selMap, mode: selMode, rules: rulesFor(selMode), loadout: { ...loadout }, onLoadout: (lo) => setMenuLoadout(lo),
-    panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else if (!touchMode) lock(); } };
+    panelCursor: (open) => { if (!game || game.forceInput) return; game.cursorFree = open; if (open) { if (document.pointerLockElement) document.exitPointerLock(); } else if (!touchMode && !padActive()) lock(); },
+    onView: (v) => setView(v) };
 }
 
 function randRoom() { return Math.random().toString(36).slice(2, 7).toUpperCase(); }
 
 async function enterTouchLandscape() {
-  if (!touchMode) return;
+  if (!touchMode && !isHandheld()) return;
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { }
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch { }
 }
@@ -357,7 +372,8 @@ async function start(mode) {
   applyKeyLabels();
   game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
-  lock();
+  if (padActive()) game.altInput = true; else lock();
+  resScale = 1; slow = 0; checkTurn();
 }
 
 function leaveToMenu(msg = '') {
@@ -416,7 +432,7 @@ function resumeGame(useLock = true) {
   $('pause').style.display = 'none';
   game.paused = false;
   clearInterval(pauseTimer);
-  if (useLock && !touchMode) lock();
+  if (useLock && !touchMode && !padActive()) lock();
 }
 const padHooks = {
   getGame: () => game,
@@ -429,8 +445,63 @@ const padHooks = {
     else if (document.pointerLockElement === canvas) document.exitPointerLock();
     else openPause();
   },
+  onConnect(pad, was, quiet) {
+    paintPad(pad);
+    if (pad && !quiet) toast(`${pad.name} connected`, true); else if (!pad && was) toast(`${was.name} disconnected`, false);
+  },
+  onActive() { applyKeyLabels(); },
+  onState(b) {   // live button test in Settings
+    const el = document.getElementById('pad-live'); if (!el || !el.offsetParent) return;
+    const names = padLabels((padInfo() || {}).kind), order = ['jump', 'crouch', 'reload', 'primary', 'grenade', 'blink', 'aim', 'fire'];
+    const on = order.filter((_, i) => b[i] > 0.4).map(k => names[k]).concat([['SELECT', 8], ['START', 9], ['L3', 10], ['R3', 11], ['↑', 12], ['↓', 13], ['←', 14], ['→', 15]].filter(([, i]) => b[i] > 0.4).map(x => x[0]));
+    const t = on.length ? on.join(' + ') : 'press a button to test it'; if (el.textContent !== t) el.textContent = t;
+  },
 };
+let toastT = 0;
+function toast(text, good) { const el = $('pad-toast'); el.textContent = text; el.className = good ? 'on good' : 'on'; clearTimeout(toastT); toastT = setTimeout(() => { el.className = ''; }, 3200); }
+function paintPad(pad) {
+  $('pad-chip').hidden = !pad; $('pad-chip').textContent = pad ? pad.name : '';
+  $('pad-status').innerHTML = pad ? `<b class="ok">${escHtml(pad.name)}</b><span id="pad-live">press a button to test it</span>` : '<b>None found</b><span>Connect one by USB or Bluetooth, then press any button on it.</span>';
+}
 initGamepad(padHooks);
+paintPad(null);
+
+// ---- first / third person
+function setView(v) {
+  settings.view = v; store.set('view', v);
+  document.querySelectorAll('.view-seg button').forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', String(b.dataset.v === v)); });
+}
+document.querySelectorAll('.view-seg').forEach(s => s.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); }));
+setView(settings.view);
+
+// ---- phones held upright: ask for landscape, and hold a solo match until they turn
+let turned = false;
+const standalone = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// small phones: lay everything out as if the screen were 780 wide and let the browser scale it to fit
+function fitPhone() {
+  const small = isHandheld() && Math.max(screen.width, screen.height) < 780 && window.innerWidth > window.innerHeight;
+  const m = document.querySelector('meta[name="viewport"]'), want = (small ? 'width=780' : 'width=device-width, initial-scale=1, maximum-scale=1') + ', user-scalable=no, viewport-fit=cover';
+  if (m && m.content !== want) m.content = want;
+}
+function checkTurn() {
+  fitPhone();
+  const t = isHandheld() && window.innerHeight > window.innerWidth;
+  if (t === turned) return;
+  turned = t; document.body.classList.toggle('turn', t);
+  if (t) { touchCtrl.reset(true); if (game) { game.input.keys.clear(); game.input.mouseL = false; } }
+  else last = performance.now();
+}
+{
+  const canLock = !standalone && !!(document.documentElement.requestFullscreen && screen.orientation && screen.orientation.lock);
+  $('rot-go').hidden = !canLock;
+  $('rot-hint').textContent = canLock ? 'Emerge is played in landscape. Tap below, or turn on auto-rotate and tilt the phone.' : 'Emerge is played in landscape. If the screen stays upright, switch off the rotation lock in your phone’s quick settings.';
+  $('rot-go').onclick = async () => {
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); }
+    catch { $('rot-go').hidden = true; $('rot-hint').textContent = 'This browser can’t turn the screen for you. Turn on auto-rotate, then tilt the phone sideways.'; }
+  };
+  for (const ev of ['resize', 'orientationchange']) window.addEventListener(ev, () => { checkTurn(); setTimeout(checkTurn, 250); });
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', checkTurn);
+}
 const touchCtrl = createTouchController({
   getGame: () => game,
   getSettings: () => settings,
@@ -438,6 +509,7 @@ const touchCtrl = createTouchController({
   isPauseOpen: () => $('pause').style.display === 'flex',
   openPause,
 });
+checkTurn();
 canvas.addEventListener('click', () => {
   if (touchMode || !game || document.pointerLockElement === canvas || $('pause').style.display === 'flex') return;
   if (game.panelOpen) { game.setPanel(null); return; }   // click outside the buy/loadout panel closes it
@@ -562,6 +634,8 @@ paintBinds();
 function applyKeyLabels() {
   const labels = {};
   for (const a of ACTIONS) labels[a.id] = binds[a.id] && binds[a.id][0] ? keyName(binds[a.id][0]) : '—';
+  const pad = padActive() && padInfo();
+  Object.assign(labels, { aim: 'RMB', fire: 'LMB' }, pad ? padLabels(pad.kind) : touchMode ? { jump: 'JUMP', crouch: 'SLIDE', reload: 'RELOAD', grenade: 'NADE', blink: 'BLINK', use: 'USE', buy: 'BUY', map: 'MAP', scores: 'SCORES', view: 'VIEW', aim: 'AIM', fire: 'FIRE', primary: 'SWAP', sidearm: 'SWAP', knife: 'SWAP' } : {});
   setPanelKey(labels.buy);
   if (game) game.hud.setKeys(labels);
 }
@@ -588,16 +662,21 @@ window.addEventListener('resize', () => { if (game) game.onResize(); });
 // ---------------------------------------------------------------- loop
 let lastRaf = performance.now();
 let fpsFrames = 0, fpsT = performance.now(), worst = 0;
+const isPhoneRun = () => !!game && touchMode && !turned && !params.has('test');
 function frame(t) {
   requestAnimationFrame(frame);
   lastRaf = performance.now();
   fpsFrames++; worst = Math.max(worst, t - last);
+  if (t - fpsT > 500 && isPhoneRun() && game.match.phase === 'play') {
+    slow = fpsFrames * 1000 / (t - fpsT) < 42 ? slow + 1 : 0;
+    if (slow >= 4 && resScale > 0.55) { slow = 0; resScale = Math.max(0.55, resScale - 0.15); applyQuality(); }
+  }
   if (t - fpsT > 500) { if (settings.showFps && game) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (t - fpsT))} FPS · ${worst.toFixed(0)}ms`; fpsFrames = 0; fpsT = t; worst = 0; }
   // rAF timestamps can trail performance.now() used by the fallback timer, so clamp at 0
   const now = performance.now();
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
   pollGamepad(game, settings, dt, padHooks);
-  if (!game) return;
+  if (!game || (turned && !game.net)) return;
   const reps = window.__speed || 1;   // tests only: run the sim faster than it renders
   for (let i = 0; i < reps; i++) game.update(dt);
   music.setHeat(game.heat());
@@ -608,7 +687,7 @@ requestAnimationFrame(frame);
 // networking alive (important when the host alt-tabs) with a slower timer loop.
 setInterval(() => {
   const n = performance.now();
-  if (!game || n - lastRaf < 150) return;
+  if (!game || n - lastRaf < 150 || (turned && !game.net)) return;
   const dt = Math.max(0, Math.min(0.1, (n - last) / 1000)); last = n;
   pollGamepad(game, settings, dt, padHooks);
   game.update(dt);

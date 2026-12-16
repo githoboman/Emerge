@@ -14,6 +14,7 @@ const BTN_KEYS = {
   scores: 'Tab',
   map: 'KeyM',
   buy: 'KeyB',
+  view: 'KeyT',
 };
 
 export function createTouchController(hooks) {
