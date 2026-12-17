@@ -6,17 +6,43 @@ import { rayBox } from './physics.js';
 
 const SIDE = 0.62, UP = 0.16, BACK = 2.9, SIDE_ADS = 0.52, BACK_ADS = 1.45, PAD = 0.16;
 const lerp = (a, b, k) => a + (b - a) * k;
+const SWITCH = 0.34;                                    // seconds for the camera to travel between views
+const smooth = (x) => x * x * (3 - 2 * x);
 
 export class ThirdPerson {
-  constructor(game) { this.g = game; this.on = false; this.dist = BACK; this.side = SIDE; this.mark = document.getElementById('aimblock'); this.blocked = null; }
-
-  // follow the setting: build or drop the local player's body
-  sync() {
-    const g = this.g, L = g.local, want = g.settings.view === 'tp';
-    if (want && !L.avatar) { g._newAvatar(L); L.avatar.tag.visible = false; L.avatar.own = true; this.dist = 0.5; }
-    if (want !== this.on) { this.on = want; if (L.avatar) L.avatar.root.visible = want; }
-    if (!want && this.mark.style.display !== 'none') this.mark.style.display = 'none';
+  // blend: 0 is first person, 1 is over the shoulder; the camera glides between them instead of cutting.
+  // `on` (aim, muzzle, crosshair) flips halfway, once the camera is mostly there.
+  constructor(game) {
+    this.g = game; this.on = false; this.want = false; this.blend = 0; this.ease = 0; this.sh = 1; this.shTo = 1;
+    this.dist = BACK; this.side = SIDE; this.mark = document.getElementById('aimblock'); this.blocked = null;
   }
+
+  // your own body for third person; built hidden while the match loads so the first switch doesn't hitch
+  body() {
+    const g = this.g, L = g.local; if (L.avatar) return; g._newAvatar(L); const r = L.avatar.root; L.avatar.tag.visible = false; L.avatar.own = true;
+    // compile its shaders now (compile only looks at visible things, and only at the moment it is called)
+    try { r.visible = true; const c = g.renderer.compileAsync ? g.renderer.compileAsync(r, g.camera, g.scene) : g.renderer.compile(r, g.camera, g.scene); if (c && c.catch) c.catch(() => { }); } catch { }
+    r.visible = false;
+  }
+
+  // the other shoulder (hold the view button)
+  swapShoulder() { this.shTo = -this.shTo; }
+
+  // follow the setting
+  sync(dt = 1 / 60) {
+    const g = this.g, L = g.local, want = g.settings.view === 'tp';
+    if (want && !L.avatar) this.body();
+    if (want && !this.want && this.blend === 0) { this.dist = BACK; this.side = SIDE; }
+    this.want = want;
+    const step = Math.min(dt, 1 / 30);   // one slow frame can't skip the move
+    this.blend = Math.max(0, Math.min(1, this.blend + (want ? step : -step) / SWITCH)); this.ease = smooth(this.blend);
+    this.on = this.blend > 0.5;
+    this.sh += (this.shTo - this.sh) * Math.min(1, dt * 9);
+    if (this.blend === 0 && L.avatar && L.avatar.root.visible) L.avatar.root.visible = false;
+    if (!this.on && this.mark.style.display !== 'none') this.mark.style.display = 'none';
+  }
+  // how far the first-person gun has dipped out of view (0 = fully shown)
+  get dip() { return smooth(Math.min(1, this.blend * 2)); }
 
   // clear distance from a towards a + d * len, keeping a small body around the camera
   _free(a, d, len) {
@@ -34,15 +60,18 @@ export class ThirdPerson {
     const scope = W.scope ? Math.max(0, (v.ads - 0.45) / 0.55) : 0;        // scoped rifles move in to the eye, so the scope itself stays the same
     const ads = W.scope ? 0 : v.ads, keep = 1 - scope;
     const e = [cam.position.x, cam.position.y, cam.position.z], yaw = v.yaw + v.recoilYaw, pitch = v.pitch + v.recoil;
-    cam.rotation.z *= 0.35;
-    const right = [Math.cos(yaw), 0, -Math.sin(yaw)], f = this.g.forward(yaw, pitch);
-    const up = this._free(e, [0, 1, 0], UP * keep); e[1] += up;
-    const side = this._free(e, right, lerp(SIDE, SIDE_ADS, ads) * keep);
+    const k = this.ease, s = this.sh >= 0 ? 1 : -1, sa = Math.abs(this.sh);
+    cam.rotation.z *= lerp(1, 0.35, k);
+    const right = [Math.cos(yaw) * s, 0, -Math.sin(yaw) * s], f = this.g.forward(yaw, pitch);
+    const up = this._free(e, [0, 1, 0], UP * keep * k); e[1] += up;
+    // walls are measured at the full distances; the switch then scales them, so gliding in never snaps
+    const side = this._free(e, right, lerp(SIDE, SIDE_ADS, ads) * keep * sa);
     this.side = side < this.side ? side : lerp(this.side, side, Math.min(1, dt * 8));
-    const p = [e[0] + right[0] * this.side, e[1], e[2] + right[2] * this.side];
+    const sd = this.side * k, p = [e[0] + right[0] * sd, e[1], e[2] + right[2] * sd];
     const back = this._free(p, [-f[0], -f[1], -f[2]], lerp(BACK, BACK_ADS, ads) * keep);
     this.dist = back < this.dist ? back : lerp(this.dist, back, Math.min(1, dt * 7));   // snap in front of walls, ease back out
-    cam.position.set(p[0] - f[0] * this.dist, p[1] - f[1] * this.dist, p[2] - f[2] * this.dist);
+    const d = this.dist * k;
+    cam.position.set(p[0] - f[0] * d, p[1] - f[1] * d, p[2] - f[2] * d);
     this.pose = { c: [cam.position.x, cam.position.y, cam.position.z], yaw, pitch };
   }
 
@@ -69,12 +98,12 @@ export class ThirdPerson {
   muzzle() { const v = this.g.local.avatar.muzzleWorld(); return [v.x, v.y, v.z]; }
 
   update(dt) {
-    const g = this.g, L = g.local, av = L.avatar; if (!this.on || !av) return;
+    const g = this.g, L = g.local, av = L.avatar; if (this.blend <= 0 || !av) return;
     const a = g.acc / (1 / 120), pos = [0, 1, 2].map(i => L.prevPos[i] + (L.ms.pos[i] - L.prevPos[i]) * a);
     pos[1] += g.view.step;                                                // same stair smoothing as the camera
     av.update(dt, { pos, yaw: L.yaw, pitch: L.pitch, vel: L.ms.vel, crouched: L.ms.crouching, airborne: !L.ms.onGround, sliding: L.ms.sliding, zip: !!L.zip, jet: L.jet > 0, alive: L.alive, weapon: L.weapon, aim: g.view.ads > 0.3 || g.input.mouseL, reload: g.time < L.reloadUntil });
     av.tag.visible = false; av.setDetail(g.settings.quality === 'low' ? 1 : 2);
-    if (L.alive && (this.dist < 0.75 || g.scoped || (g.view.ads > 0.6 && WEAPONS[L.weapon].scope))) av.root.visible = false;   // too close: don't fill the screen with fur
+    av.root.visible = !(L.alive && (this.dist * this.ease < 0.75 || g.scoped || (g.view.ads > 0.6 && WEAPONS[L.weapon].scope)));   // too close: don't fill the screen with fur
     // a cross where the shot would really land when cover is in the way
     let show = false;
     if (this.blocked && L.alive && !g.scoped) {

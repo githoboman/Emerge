@@ -32,7 +32,7 @@ check('clans-board-loaded', /EMRG|Emerge Vanguard/.test(clansTxt), clansTxt.slic
 // new map & mode filters exist in leaderboard
 const hasNewFilters = await p.evaluate(() => {
   const opts = [...document.querySelectorAll('#lb-filter option')].map(o => o.value);
-  return opts.includes('map:garden') && opts.includes('map:desk') && opts.includes('mode:zones');
+  return opts.includes('map:garden') && opts.includes('map:desk') && opts.includes('map:sandpit') && opts.includes('mode:zones') && opts.includes('mode:br');
 });
 check('new-maps-mode-filters', hasNewFilters, String(hasNewFilters));
 // game modes remain: solo vs bots still starts

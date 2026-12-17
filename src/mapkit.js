@@ -444,6 +444,9 @@ export function createKit(world) {
       group.add(ring); padRings.push(ring);
     }
     mergeByMaterial(group);
+    // the arena never moves (only the jump-pad rings do), so work out every matrix once instead of every frame
+    group.updateMatrixWorld(true); const live = new Set(padRings);
+    group.traverse(o => { if (!live.has(o)) o.matrixAutoUpdate = false; });
     scene.add(group);
     return { group, padRings };
   }

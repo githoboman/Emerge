@@ -55,6 +55,9 @@ func TestValidation(t *testing.T) {
 	if err := ValidateMatchStats("garden", "zones", 14, 5, 6, 1500); err != nil {
 		t.Fatalf("garden/zones match stats rejected: %v", err)
 	}
+	if err := ValidateMatchStats("sandpit", "br", 6, 1, 4, 900); err != nil {
+		t.Fatalf("battle royale on the sandpit should be valid: %v", err)
+	}
 	if err := ValidateMatchStats("desk", "tdm", 10, 3, 4, 1000); err != nil {
 		t.Fatalf("desk/tdm match stats rejected: %v", err)
 	}

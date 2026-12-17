@@ -102,6 +102,7 @@ export class Minimap {
     }
     for (const d of this.deaths) out.push({ kind: 'dead', x: d.pos[0], z: d.pos[2], color: d.team ? TEAMS[d.team].color : '#111' });
     if (g.inter.active) for (const it of g.inter.items) if (g.inter.ready(it)) out.unshift({ kind: 'item', x: it.pos[0], z: it.pos[2], color: PICKUPS[it.kind].color, big: it.kind === 'amp' });
+    if (g.royale && g.match.phase === 'play') { const s = g.royale.state; if (s.next) out.unshift({ kind: 'storm', x: s.next.c[0], z: s.next.c[1], r: s.next.r, next: true }); out.unshift({ kind: 'storm', x: s.c[0], z: s.c[1], r: s.r }); }
     if (g.zones) for (const z of g.zones.zones) out.unshift({ kind: 'zone', x: z.pos[0], z: z.pos[2], r: z.r, id: z.id, color: z.owner ? TEAMS[z.owner].color : '#ffffff', hot: z.A > 0 && z.B > 0 && Math.floor(g.time * 4) % 2 === 0 });
     if (g.flags) for (const t of ['A', 'B']) { const f = g.flags[t]; out.push({ kind: 'flag', x: f.pos[0], z: f.pos[2], color: TEAMS[t].color, state: f.state }); }
     if (g.plant && g.map.plant) {
@@ -129,6 +130,9 @@ export class Minimap {
       c.strokeStyle = m.color; c.lineWidth = 2.5 * s; c.stroke();
     } else if (m.kind === 'item') {
       c.fillStyle = m.color; c.lineWidth = 1.5 * s; const k = (m.big ? 5 : 3.5) * s; c.beginPath(); c.moveTo(0, -k); c.lineTo(k, 0); c.lineTo(0, k); c.lineTo(-k, 0); c.closePath(); c.fill(); c.stroke();
+    } else if (m.kind === 'storm') {   // the safe circle (solid) and where it goes next (dashed)
+      c.strokeStyle = m.next ? '#ffffff' : '#a25cff'; c.lineWidth = (m.next ? 1.5 : 3) * s; if (m.next) c.setLineDash([6 * s, 5 * s]);
+      c.beginPath(); c.arc(0, 0, Math.max(1, m.r * ppm), 0, 6.283); c.stroke(); c.setLineDash([]);
     } else if (m.kind === 'zone') {
       c.rotate(-rot); c.globalAlpha = m.hot ? 0.75 : 0.42; c.fillStyle = m.color; c.beginPath(); c.arc(0, 0, m.r * ppm, 0, 6.283); c.fill();
       c.globalAlpha = 1; c.strokeStyle = m.color; c.lineWidth = 2 * s; c.stroke();

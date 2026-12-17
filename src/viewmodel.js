@@ -514,6 +514,20 @@ export function worldGun(id, color, material) {
   }
   const w = worldCache.get(key); return { mesh: new THREE.Mesh(w.geo, material), muzzle: w.muzzle };
 }
+// Everyone's guns, built a few milliseconds at a time while the game is idle, so a bot buying a new
+// gun mid-fight doesn't stall the frame it first appears in.
+const warmQ = [], NOWARM = /[?&]nowarm/.test(location.search); let warmOn = false;   // ?nowarm: off, for timing tests
+export function warmWorldGuns(color, material) {
+  for (const id in BUILD) if (!worldCache.has(id + color)) warmQ.push([id, color, material]);
+  if (warmOn || !warmQ.length || NOWARM) return; warmOn = true;
+  const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 700 }) : (f) => setTimeout(f, 90);
+  const run = () => {
+    const t = performance.now();
+    while (warmQ.length && performance.now() - t < 5) { const [id, c, m] = warmQ.shift(); if (!worldCache.has(id + c)) try { worldGun(id, c, m); } catch (e) { console.warn('gun', id, e); } }
+    if (warmQ.length) idle(run); else warmOn = false;
+  };
+  idle(run);
+}
 
 // Side-on pictures of the guns for the Armory, drawn once with a throwaway renderer.
 export async function gunPictures(color, ids, each, go) {
@@ -604,6 +618,24 @@ export class ViewModel {
       if (m.pump) m.pumpHome = m.pump.position.clone();
       if (m.knife) m.knifeRot = m.knife.rotation.clone();
     return m;
+  }
+
+  // Build the guns not drawn yet, one per quiet moment, then compile their shaders together. Without this
+  // the first time a phone draws a new gun (buying one, picking one up) the game stalls for a beat.
+  warm(renderer) {
+    if (NOWARM) return;
+    const todo = Object.keys(BUILD).filter(k => !(this.models[k] && this.models[k].ready));
+    const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 500 }) : (f) => setTimeout(f, 80);
+    const next = () => {
+      if (this.dead) return;
+      const k = todo.shift();
+      if (k) { try { this._model(k); } catch (e) { console.warn('gun', k, e); } idle(next); return; }
+      const shown = []; for (const k in this.models) { const g = this.models[k].g; shown.push([g, g.visible]); g.visible = true; }
+      try { (renderer.compileAsync ? renderer.compileAsync(this.scene, this.camera) : Promise.resolve(renderer.compile(this.scene, this.camera))).catch(() => { }); } catch (e) { console.warn('gun compile', e); }
+      for (const [g, v] of shown) g.visible = v;   // compile looks at the scene straight away, so they can hide again now
+      this.warmed = true;
+    };
+    idle(next);
   }
 
   get busy() { return this.action === 'slash' || this.action === 'quick'; }

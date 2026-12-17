@@ -5,7 +5,10 @@ let volume = 0.6;
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   try {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // the Android app gets a slightly bigger audio buffer so a busy frame can't starve the speaker
+    const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC(native ? { latencyHint: 'balanced' } : undefined); } catch { ctx = new AC(); }
     master = ctx.createGain(); master.gain.value = volume; master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
@@ -19,14 +22,24 @@ export function setVolume(v) { volume = v; if (master) master.gain.value = v; }
 let listener = { x: 0, y: 0, z: 0, yaw: 0 };
 export function setListener(x, y, z, yaw) { listener.x = x; listener.y = y; listener.z = z; listener.yaw = yaw; }
 
+// A rough count of sounds started lately. In a big fight, far-off sounds are dropped instead of
+// piling up dozens of voices for the phone's audio thread to mix (which is what makes it crackle and cut out).
+let busy = 0, busyT = 0;
 function spatial(pos, maxDist = 60) {
   if (!ctx) return null;
+  const now = ctx.currentTime; busy = Math.max(0, busy - (now - busyT) * 40); busyT = now;
+  let vol = 1, dx = 0, dy = 0, dz = 0, d = 0;
+  if (pos) {
+    dx = pos[0] - listener.x; dz = pos[2] - listener.z; dy = pos[1] - listener.y; d = Math.hypot(dx, dy, dz);
+    vol = Math.max(0, 1 - d / maxDist) ** 1.6;
+    if (vol < 0.02 || (busy > 12 && vol < 0.3) || (busy > 24 && vol < 0.6)) return null;
+  }
+  if (busy > 36) return null;
+  busy++;
   const g = ctx.createGain();
   let out = g;
   if (pos) {
-    const dx = pos[0] - listener.x, dz = pos[2] - listener.z, dy = pos[1] - listener.y;
-    const d = Math.hypot(dx, dy, dz);
-    g.gain.value = Math.max(0, 1 - d / maxDist) ** 1.6;
+    g.gain.value = vol;
     if (ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
       // right vector of listener

@@ -183,6 +183,7 @@ export class Bot {
       for (const it of g.inter.items) if (it.kind === 'nectar' && g.inter.ready(it)) { const d = Math.hypot(it.pos[0] - q[0], it.pos[2] - q[2]); if (d < bd) { bd = d; best = it; } }
       if (best) return { pos: best.pos, urgent: true };
     }
+    if (g.royale) return g.royale.botObjective(this);
     if (g.zones && this.p.team) return g.zones.botObjective(this);
     if (g.plant && this.p.team && g.map.plant) return this.plantObjective();
     if (g.mode !== 'ctf' || !g.flags || !this.p.team) return null;

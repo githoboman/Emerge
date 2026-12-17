@@ -17,10 +17,10 @@ export const DEPLOYER_ADDR = 'g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs';
 export const NETWORKS = {
   'onyx-1': {
     chainId: 'onyx-1',
-    label: 'Onyx Testnet (v2)',
-    eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/v2/emerge_elo`,
-    realmPath: `gno.land/r/${DEPLOYER_ADDR}/v2/emerge`,
-    gnowebUrl: `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/v2/emerge`,
+    label: 'Onyx Testnet (v3)',
+    eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/v3/emerge_elo`,
+    realmPath: `gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
+    gnowebUrl: `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
     faucetUrl: 'https://faucet.gno.land',
     rpcEndpoints: [
       'https://rpc.onyx.testnets.gno.land',

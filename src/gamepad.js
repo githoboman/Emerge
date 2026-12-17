@@ -5,8 +5,10 @@ import { PAD_CODE, PAD_DEFAULT } from './padbinds.js';
 export { padLabels } from './padbinds.js';
 
 const DEADZONE = 0.2;
-const MOVE_THRESH = 0.35;
-const LOOK_SPEED = 1100; // px-equivalent per second at full deflection (1.0 sens)
+// look: about 200 degrees a second across at full tilt (1.0 sens), up and down a bit slower, and a turn boost
+// that builds when the stick is held right at the edge, so a full 360 takes about a second and a half
+const LOOK_YAW = 1500, LOOK_PITCH = 0.62, LOOK_DEAD = 0.1, BOOST = 0.85, BOOST_WAIT = 0.12, BOOST_RAMP = 0.3;
+let boostT = 0;
 
 const prevBtns = [];
 const padHeld = new Set();
@@ -16,6 +18,14 @@ let current = null;        // { id, name, kind } of the pad we are listening to
 let nativeT = 0;
 let seen = { hp: 100, kills: 0, shot: 0 };
 
+// look stick: a smaller radial deadzone, and the curve applied to the stick's tilt (not each axis on its own),
+// so rolling the stick round a circle turns at an even speed and keeps its direction
+function lookStick(x = 0, y = 0) {
+  const l = Math.hypot(x, y);
+  if (!(l > LOOK_DEAD)) return [0, 0];
+  const m = Math.min(1, (l - LOOK_DEAD) / (0.94 - LOOK_DEAD)), c = 0.25 * m + 0.75 * m * m * Math.sqrt(m);   // fine aim near the middle, quick at the edge
+  return [x / l * c, y / l * c];
+}
 // radial deadzone: small drift is ignored without making diagonals sticky
 function stick(x = 0, y = 0) {
   const l = Math.hypot(x, y);
@@ -73,7 +83,7 @@ export function normalise(pad) {
   // d-pad reported as an axis pair (6/7) or as one "hat" axis (9)
   if (A.length >= 10) { const h = A[9]; if (h >= -1.01 && h <= 1.01) { const i = Math.round((h + 1) * 3.5); if ([7, 0, 1].includes(i)) b[12] = 1; if ([1, 2, 3].includes(i)) b[15] = 1; if ([3, 4, 5].includes(i)) b[13] = 1; if ([5, 6, 7].includes(i)) b[14] = 1; } }
   else if (A.length >= 8) { if (A[7] < -0.5) b[12] = 1; if (A[7] > 0.5) b[13] = 1; if (A[6] < -0.5) b[14] = 1; if (A[6] > 0.5) b[15] = 1; }
-  return { axes: [...stick(rested(pad, 0), rested(pad, 1)), ...stick(rested(pad, rx), rested(pad, ry))], b };
+  return { axes: [...stick(rested(pad, 0), rested(pad, 1)), ...lookStick(rested(pad, rx), rested(pad, ry))], b };
 }
 
 function pickPad() {
@@ -185,10 +195,14 @@ export function pollGamepad(game, settings, dt, hooks) {
 
   // Right stick look
   const padSens = settings.padSens ?? 1;
+  // turn boost: only when pushed hard sideways and not aiming down sights
+  const edge = Math.hypot(sx, sy) > 0.9 && Math.abs(sx) > 0.75 && !(game.view && game.view.ads > 0.3);
+  boostT = edge ? boostT + dt : 0;
+  const boost = 1 + BOOST * Math.min(1, Math.max(0, boostT - BOOST_WAIT) / BOOST_RAMP);
   if (sx !== 0 || sy !== 0) {
     inp.direct = true;
-    inp.dx += sx * Math.abs(sx) * LOOK_SPEED * dt * padSens;
-    inp.dy += sy * Math.abs(sy) * LOOK_SPEED * dt * padSens;
+    inp.dx += sx * LOOK_YAW * boost * dt * padSens;
+    inp.dy += sy * LOOK_YAW * LOOK_PITCH * dt * padSens;
   }
 
   // every button does what the player set on the Gamepad page (src/padbinds.js)
@@ -216,10 +230,7 @@ export function pollGamepad(game, settings, dt, hooks) {
 
   // Held + edge digital inputs (left stick + buttons)
   const want = new Set();
-  if (ly < -MOVE_THRESH) want.add('KeyW');
-  if (ly > MOVE_THRESH) want.add('KeyS');
-  if (lx < -MOVE_THRESH) want.add('KeyA');
-  if (lx > MOVE_THRESH) want.add('KeyD');
+  inp.padStick = lx || ly ? [lx, ly] : null;     // analog: any direction, a light push walks
 
   for (const i in map) {
     const code = PAD_CODE[map[i]]; if (!code) continue;

@@ -139,6 +139,12 @@ func TestClansDailyBountiesAndNewMaps(cur realm, t *testing.T) {
 	// Record a second match on "desk" + "ffa" to ensure both new maps and all bounty branches work
 	res2 := RecordMatch(cross(cur), "desk", "ffa", 10, 1, 4, 1500, true, "DESK1")
 	uassert.True(t, strings.Contains(res2, `"match_id":`))
+
+	// Record a Battle Royale match on "sandpit" + "br"
+	res3 := RecordMatch(cross(cur), "sandpit", "br", 8, 0, 8, 1200, true, "ROYALE1")
+	uassert.True(t, strings.Contains(res3, `"match_id":`))
+	uassert.True(t, strings.Contains(Render("map/sandpit"), "GardenHop"))
+	uassert.True(t, strings.Contains(Render("mode/br"), "GardenHop"))
 	uassert.True(t, GetBountyStreak(pCara) >= 1)
 
 	bountyJSON := GetDailyBountyJSON(pCara.String())

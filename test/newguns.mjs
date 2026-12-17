@@ -6,10 +6,10 @@ const r = await p.evaluate(async () => {
   const g = window.__hoptown.game, L = g.local, B = g.bots.slice(0, 3); for (const x of g.bots) { x.think = () => {}; x.step = () => {}; }
   const w = (t) => new Promise(r => setTimeout(r, t)), out = {};
   const set = (pos) => { pos.forEach((q, i) => { const P = B[i].p; P.ms.pos = [...q]; P.ms.vel = [0, 0, 0]; P.hp = 100; P.alive = true; P.protectUntil = 0; }); L.ms.pos = [20, 0.15, -5.5]; L.ms.vel = [0, 0, 0]; L.hp = 100; };
-  const fire = (id) => { const e = g.eyeOf(L), t = B[0].p.ms.pos, dx = t[0] - e[0], dy = t[1] + 0.9 - e[1], dz = t[2] - e[2]; L.mag[id] = 5; L.nextShot = 0; g.fire(L, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, null); return B.map(x => Math.round(x.p.hp)); };
+  const fire = (id) => { const e = g.eyeOf(L), t = B[0].p.ms.pos, dx = t[0] - e[0], dy = t[1] + 1.25 - e[1], dz = t[2] - e[2]; L.mag[id] = 5; L.nextShot = 0; g.fire(L, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, null); return B.map(x => Math.round(x.p.hp)); };
   for (const id of ['volt', 'lmg', 'rail', 'firefly']) {
-    g.setLoadout(L, id === 'firefly' ? { primary: 'rifle', secondary: id } : { primary: id, secondary: 'pistol' }); g.input.pressed.add(id === 'firefly' ? 'Digit2' : 'Digit1'); await w(900); out[id + 'W'] = L.weapon;
-    set([[10, 0.15, -5.5], [6, 0.15, -5.5], [-14, 0.15, -5.5]]); await w(60); out[id] = fire(id); await w(60);
+    L.weapon = id; await w(200); out[id + 'W'] = L.weapon;
+    set([[10, 0.15, -5.5], [6, 0.15, -5.5], [1, 0.15, -5.5]]); await w(60); out[id] = fire(id); await w(60);
   }
   return out;
 });

@@ -21,7 +21,7 @@ const r = await p.evaluate(async () => {
 });
 ok('A now fires, not jumps', r.mouse && r.released && r.vy0 < 1, JSON.stringify(r)); ok('RT now jumps', r.jump > 0.5);
 // ---- swapped sticks
-const st = await p.evaluate(async () => { const g = window.__hoptown.game, w = (t) => new Promise(r => setTimeout(r, t)); g.settings.padSwap = true; window.__pad.axes = [0, 0, 0, -1]; window.__pad.timestamp++; await w(200); const fwd = g.input.keys.has('KeyW'); window.__pad.axes = [0, 0, 0, 0]; g.settings.padSwap = false; await w(100); return fwd; }); ok('sticks can be swapped', st);
+const st = await p.evaluate(async () => { const g = window.__hoptown.game, w = (t) => new Promise(r => setTimeout(r, t)); g.settings.padSwap = true; window.__pad.axes = [0, 0, 0, -1]; window.__pad.timestamp++; await w(200); const fwd = !!(g.input.padStick && g.input.padStick[1] < -0.5); window.__pad.axes = [0, 0, 0, 0]; g.settings.padSwap = false; await w(100); return fwd; }); ok('sticks can be swapped', st);
 // ---- touch editor, opened from the pause menu
 await p.evaluate(() => { window.__hoptown.game.settings.touch = 'on'; document.getElementById('pause-touch').click(); }); await sleep(300);
 const box = (a) => p.evaluate((a) => { const r = document.querySelector(`#touch [data-act="${a}"]`).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }, a);

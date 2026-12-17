@@ -243,7 +243,7 @@ export class Hud {
   }
   setJet(k, on) {
     this._cls($('jet'), 'on', k > 0); if (k > 0) { this._set('jet', '--k', Math.round(k * 100) + '%'); this._cls($('jet'), 'burn', on); }
-    if (this._fly !== k > 0) { this._fly = k > 0; const b = document.querySelector('#touch [data-act="jump"]'); if (b) b.textContent = this._fly ? 'FLY' : 'JUMP'; $('jet-tip').textContent = document.body.classList.contains('touch') ? 'Hold Fly in the air' : `Hold ${this.key('jump')} in the air`; }
+    if (this._fly !== k > 0) { this._fly = k > 0; const b = document.querySelector('#touch [data-act="jump"]'); if (b) { const l = b.querySelector('.t-lbl'); if (l) l.textContent = this._fly ? 'FLY' : 'HOP'; else b.textContent = this._fly ? 'FLY' : 'JUMP'; } $('jet-tip').textContent = document.body.classList.contains('touch') ? 'Hold Fly in the air' : `Hold ${this.key('jump')} in the air`; }
   }
   setAmp(k) { this._cls($('amp'), 'on', k > 0); if (k > 0) this._set('amp', '--k', Math.round(k * 100) + '%'); }
 
@@ -291,7 +291,7 @@ export class Hud {
   addFeed(killer, kcolor, victim, vcolor, weapon, head) {
     const row = document.createElement('div');
     row.className = 'feed-row';
-    const icon = ICONS[weapon] || (weapon === 'fall' ? '<span>FALL</span>' : ICONS.rifle);
+    const icon = ICONS[weapon] || (weapon === 'fall' ? '<span>FALL</span>' : weapon === 'storm' ? '<span>STORM</span>' : ICONS.rifle);
     row.innerHTML = killer
       ? `<i class="dot" style="background:${kcolor}"></i><b>${esc(killer)}</b><span class="w">${icon}${head ? '<em>HS</em>' : ''}</span><i class="dot" style="background:${vcolor}"></i><b>${esc(victim)}</b>`
       : `<span class="w">${icon}</span><i class="dot" style="background:${vcolor}"></i><b>${esc(victim)}</b>`;

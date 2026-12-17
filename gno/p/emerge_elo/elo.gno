@@ -125,7 +125,7 @@ func RankTier(rating int) string {
 
 func IsValidMap(mapID string) bool {
 	switch mapID {
-	case "garden", "desk", "maple", "sunstone", "saltworks", "drill":
+	case "garden", "desk", "maple", "sunstone", "saltworks", "drill", "sandpit":
 		return true
 	default:
 		return false
@@ -134,7 +134,7 @@ func IsValidMap(mapID string) bool {
 
 func IsValidMode(mode string) bool {
 	switch mode {
-	case "zones", "ffa", "tdm", "ctf", "plant":
+	case "zones", "ffa", "tdm", "ctf", "plant", "br":
 		return true
 	default:
 		return false

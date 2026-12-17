@@ -3,7 +3,7 @@
 // you until you let go, and pickups only touch health, gear and damage.
 import * as THREE from 'three';
 import { GEO } from './organics.js';
-import { PLAYER, GRENADE } from './config.js';
+import { PLAYER, GRENADE, WEAPONS } from './config.js';
 import { sfx } from './audio.js';
 
 export const PICKUPS = {
@@ -11,7 +11,9 @@ export const PICKUPS = {
   kit: { name: 'GEAR CACHE', color: '#4fd1ff', back: 20, text: 'FRAGS + BLINK RELOADED' },
   amp: { name: 'SUGAR RUSH', color: '#ff4fa3', back: 45, text: '1.5x DAMAGE FOR 10 SECONDS' },
   jet: { name: 'JETPACK', color: '#ff7a2e', back: 30, text: 'HOLD JUMP IN THE AIR TO FLY' },
+  crate: { name: 'LOOT CRATE', color: '#b07cff', back: 9999, text: 'NEW GUN' },     // Battle Royale only, once per round
 };
+const LOOT = ['rifle', 'smg', 'shotgun', 'sniper', 'volt', 'lmg', 'rail'];
 export const AMP = { time: 10, mul: 1.5 };
 // the jetpack only adds its own push on top of normal movement while it burns: src/movement.js knows nothing about it
 export const JET = { fuel: 4.5, life: 20, push: 46, rise: 6.8, side: 15, speed: 10.5, ceiling: 9 };
@@ -132,26 +134,39 @@ export class Interactions {
     if (def.kind === 'kit') { add(GEO.box, body, [0.62, 0.42, 0.42]); add(GEO.box, white, [0.66, 0.08, 0.46], [0, 0.08, 0]); add(GEO.tor, white, [0.14, 0.14, 0.2], [0, 0.26, 0]); }
     if (def.kind === 'amp') { add(new THREE.OctahedronGeometry(0.42), body, [0.8, 1.15, 0.8]); add(GEO.torThin, white, 0.55, [0, 0, 0], [Math.PI / 2, 0, 0]); add(GEO.torThin, white, 0.55, [0, 0, 0], [0.4, 0.5, 0]); }
     if (def.kind === 'jet') { const j = jetMesh(); j.scale.setScalar(1.75); spin.add(j); }
+    if (def.kind === 'crate') {   // a toy chest: lid, gold straps, glowing seam
+      const wood = M('it-cw', { color: '#7a4fd0', roughness: 0.45 }), gold = M('it-cg', { color: '#ffcf4a', metalness: 0.5, roughness: 0.3 });
+      add(GEO.box, wood, [0.95, 0.55, 0.62], [0, -0.1, 0]); add(GEO.box, wood, [1.0, 0.2, 0.66], [0, 0.26, 0]);
+      for (const x of [-0.3, 0.3]) add(GEO.box, gold, [0.1, 0.78, 0.68], [x, 0, 0]);
+      add(GEO.box, body, [0.98, 0.04, 0.64], [0, 0.16, 0]); add(GEO.box, gold, [0.14, 0.14, 0.06], [0, 0.05, 0.33]);
+    }
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 30), new THREE.MeshBasicMaterial({ color: P.color, transparent: true, opacity: 0.8, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
     return { i, kind: def.kind, pos: def.pos, spin, ring, back: 0, ask: 0 };
   }
   get active() { return !this.g.plant; }
-  ready(it) { return this.g.time >= it.back; }
-  wants(p, it) { return it.kind === 'amp' || (it.kind === 'jet' && (p.ms ? !(p.jet > JET.fuel * 0.5) : !p.rj)) || it.kind !== 'jet' && (it.kind === 'nectar' ? p.hp < PLAYER.maxHealth - 1 : p.nades < GRENADE.max || p.blinkCd > 0.5); }
+  ready(it) { return this.g.time >= it.back && (it.kind !== 'crate' || !!this.g.royale); }
+  wants(p, it) { if (it.kind === 'crate') return !p.brGun; return it.kind === 'amp' || (it.kind === 'jet' && (p.ms ? !(p.jet > JET.fuel * 0.5) : !p.rj)) || it.kind !== 'jet' && (it.kind === 'nectar' ? p.hp < PLAYER.maxHealth - 1 : p.nades < GRENADE.max || p.blinkCd > 0.5); }
   reset() { for (const it of this.items) it.back = it.kind === 'amp' ? this.g.time + 20 : 0; for (const p of this.g.players.values()) { p.ampUntil = 0; p.jet = 0; p.jetOn = false; p.rj = 0; } }
 
   take(it, id) {        // host only
     const p = this.g.players.get(id); if (!p || !p.alive || p.afk || !this.ready(it) || !this.active) return;
     const q = this.g.posOf(p); if (Math.hypot(q[0] - it.pos[0], q[2] - it.pos[2]) > 5 || Math.abs(q[1] - it.pos[1]) > 4) return;
-    if (this.g.net) this.g.net.send('pk', { i: it.i, id });
-    this.onTake(it.i, id);
+    const w = it.kind === 'crate' ? LOOT[Math.floor(Math.random() * LOOT.length)] : undefined;   // the host rolls the gun
+    if (this.g.net) this.g.net.send('pk', { i: it.i, id, w });
+    this.onTake(it.i, id, w);
   }
-  onTake(i, id) {
+  onTake(i, id, w) {
     const it = this.items[i], g = this.g, p = g.players.get(id); if (!it) return;
     const P = PICKUPS[it.kind]; it.back = g.time + P.back;
     g.effects.burst([it.pos[0], it.pos[1] + 1, it.pos[2]], 16, P.color, 3, 0.6, null, 4);
     if (!p) return;
     if (it.kind === 'amp') { p.ampUntil = g.time + AMP.time; g.hud.feedText(`${p.name} grabbed ${P.name}`, P.color); }
+    if (it.kind === 'crate' && w && WEAPONS[w]) {
+      p.brGun = w; p.mag[w] = WEAPONS[w].mag;
+      if (g.simulatedHere(p) && p.alive) g.switchWeapon(p, w);
+      if (p.isLocal) { g.hud.pickup(WEAPONS[w].name.toUpperCase(), 'FROM A LOOT CRATE', P.color); sfx.pickup(null, true); }
+      return;
+    }
     if (g.simulatedHere(p)) {
       if (it.kind === 'nectar') p.hp = PLAYER.maxHealth;
       if (it.kind === 'jet' && p.ms) { p.jet = JET.fuel; p.jetLeft = JET.life; p.jetAir = 0; }
@@ -168,7 +183,7 @@ export class Interactions {
     for (const it of this.items) {
       const up = on && this.ready(it);
       it.spin.visible = up; it.spin.rotation.y = t * 1.8 + it.i; it.spin.position.y = 0.95 + Math.sin(t * 2.4 + it.i) * 0.09;
-      it.ring.visible = on; it.ring.material.opacity = up ? 0.55 + 0.25 * Math.sin(t * 4) : 0.15; it.ring.scale.setScalar(up ? 1 : Math.max(0.15, 1 - (it.back - t) / PICKUPS[it.kind].back));
+      it.ring.visible = on && (it.kind !== 'crate' || !!g.royale); it.ring.material.opacity = up ? 0.55 + 0.25 * Math.sin(t * 4) : 0.15; it.ring.scale.setScalar(up ? 1 : Math.max(0.15, 1 - (it.back - t) / PICKUPS[it.kind].back));
       if (!up || g.match.phase !== 'play') continue;
       for (const p of g.players.values()) {
         if (!g.simulatedHere(p) || !p.alive || p.afk) continue;

@@ -79,9 +79,9 @@ export function playStory({ hero = 'fox', color = '#3ec1ff', settings }) {
   }
 
   return new Promise((done) => {
-    let t = 0, last = performance.now(), raf = 0, line = -1, shut = false, over = false, w = 0, h = 0; const said = new Set(), once = (k, at, f) => { if (t >= at && !said.has(k)) { said.add(k); f(); } };
+    let t = 0, slow = 0, px = r.getPixelRatio(), last = performance.now(), raf = 0, line = -1, shut = false, over = false, w = 0, h = 0; const said = new Set(), once = (k, at, f) => { if (t >= at && !said.has(k)) { said.add(k); f(); } };
     const look = new THREE.Vector3(0, 11, 20), want = new THREE.Vector3();
-    function sound() { initAudio(); setVolume(settings.volume); music.setVolume(settings.music); if (!music.timer) music.play('night'); $('story-sound').hidden = true; }
+    function sound() { initAudio(); setVolume(settings.volume); music.setVolume(settings.music); if (!music.playing) music.play('night'); $('story-sound').hidden = true; }
     function finish() {
       if (shut) return; shut = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey, true); box.removeEventListener('pointerdown', sound); music.stop(); box.classList.add('out');
       setTimeout(() => {
@@ -94,7 +94,8 @@ export function playStory({ hero = 'fox', color = '#3ec1ff', settings }) {
 
     function frame(now) {
       if (shut) return; raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const real = (now - last) / 1000, dt = Math.min(t < 0.6 ? 0.05 : 0.25, real); last = now;   // keeps real time even at a few frames a second
+      if (t > 1 && real < 0.5) { slow += ((real > 0.042 ? 1 : 0) - slow) * 0.06; if (slow > 0.75 && px > 0.55) { px *= 0.75; slow = 0; r.setPixelRatio(px); w = 0; if (px < 0.8) r.shadowMap.enabled = false; } }   // struggling: draw fewer pixels
       if (document.hidden || $('rotate-overlay').getClientRects().length) return;      // wait until the phone is turned
       t += dt; box.dataset.t = t.toFixed(1);
       const cw = canvas.clientWidth, ch = canvas.clientHeight; if (cw && (cw !== w || ch !== h)) { w = cw; h = ch; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 62 : 40; cam.updateProjectionMatrix(); }

@@ -8,7 +8,7 @@ import { ACTIONS, RISKY, loadBinds, buildMap, keyName } from './keybinds.js';
 import { setPanelKey } from './panels.js';
 import { DIFFICULTIES } from './bots.js';
 import { MenuPreview } from './preview.js';
-import { MAP_LIST, PLANT_MAPS, ZONE_MAPS, CLASSIC_MAPS } from './maps/index.js';
+import { MAP_LIST, PLANT_MAPS, ZONE_MAPS, CLASSIC_MAPS, ROYALE_MAPS } from './maps/index.js';
 import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
 import { music } from './music.js';
 import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
@@ -22,6 +22,9 @@ import { initGnoUi } from './gnoui.js';
 import { MAP_ART, MODE_ART, MODE_TAG } from './matchart.js';
 import { fitPages } from './fit.js';
 import { playStory } from './story.js';
+import { GRASS } from './organics.js';
+import { DEVICE } from './device.js';
+const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -40,7 +43,7 @@ const settings = {
 
 let game = null;
 let touchMode = false;
-let resScale = 1, slow = 0;   // phones only: render at a lower resolution when the GPU can't keep up
+let resScale = 1, slow = 0, fast = 0, noShadow = false;   // phones only: render at a lower resolution (then without shadows) when the GPU can't keep up
 const coarseMq = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
 // A phone or tablet, whatever its browser claims: some report a fine pointer, and iPads say they are Macs.
 function isHandheld() {
@@ -53,7 +56,10 @@ function computeTouchMode() {
   return params.get('touch') === '1' || settings.touch === 'on' || (settings.touch === 'auto' && isHandheld());
 }
 function updateTouchMode() {
-  touchMode = computeTouchMode();
+  const was = touchMode; touchMode = computeTouchMode();
+  DEVICE.kind = /^(apk|phone|desktop)$/.test(params.get('device')) ? params.get('device') : isNativeApp() ? 'apk' : touchMode ? 'phone' : 'desktop';   // which graphics weight this device gets
+  GRASS.lite = DEVICE.p.grass === 'lite';   // maps built from now on use the light grass
+  if (was !== touchMode && typeof applyQuality === 'function' && renderer) applyQuality();   // phones get their own resolution cap
   document.body.classList.toggle('touch', touchMode);
   if (game && touchMode) game.altInput = true;
   if (game) applyKeyLabels();
@@ -64,14 +70,19 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, p
 function applyQuality() {
   const dpr = window.devicePixelRatio || 1;
   const q = settings.quality;
-  renderer.setPixelRatio((q === 'low' ? Math.min(dpr, 1.25) : q === 'high' ? Math.min(dpr, 2.5) : Math.min(dpr, 2)) * (touchMode ? resScale : 1));
-  renderer.shadowMap.enabled = q !== 'low';
-  renderer.shadowMap.type = q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  // phone screens are dense: past ~1.5x the extra pixels cost a lot of battery and frames for little you can see
+  const P = DEVICE.p, small = DEVICE.kind !== 'desktop';
+  renderer.setPixelRatio(Math.min(dpr, P.cap[q] || P.cap.medium) * (small ? resScale : 1));
+  const shadows = !!P.shadow[q] && !(small && noShadow);
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.type = q === 'high' && P.softShadow ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   if (game) {
-    game.sun.castShadow = q !== 'low';
-    const sm = q === 'high' ? 2048 : 1024;
+    game.sun.castShadow = shadows;
+    const sm = P.shadow[q] || 512;
     if (game.sun.shadow.mapSize.x !== sm) { game.sun.shadow.mapSize.set(sm, sm); if (game.sun.shadow.map) { game.sun.shadow.map.dispose(); game.sun.shadow.map = null; } }
-    game.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
+    // materials rebuild only when lighting really changed: a resolution step must not recompile every shader
+    const key = q + shadows + DEVICE.kind; if (game._qKey !== undefined && game._qKey !== key) game.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.needsUpdate = true); });
+    game._qKey = key;
     game.onResize();
   }
 }
@@ -82,7 +93,7 @@ renderer.toneMappingExposure = 1.05;
 
 let last = performance.now();
 updateTouchMode();
-window.__emerge = window.__hoptown = { get game() { return game; } };
+window.__emerge = window.__hoptown = { get game() { return game; }, music };
 
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
@@ -148,12 +159,12 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 // ---- map + mode selection
 let selMap = store.get('map', FRESH.map); if (!MAP_LIST.find(m => m.id === selMap)) selMap = FRESH.map;
 let selMode = store.get('mode', FRESH.mode); if (!MODES[selMode]) selMode = 'ffa';
-const mapsFor = (mode) => MODES[mode].plant ? PLANT_MAPS : MODES[mode].zones ? ZONE_MAPS : MAP_LIST.map(m => m.id);
+const mapsFor = (mode) => MODES[mode].plant ? PLANT_MAPS : MODES[mode].zones ? ZONE_MAPS : MODES[mode].royale ? ROYALE_MAPS : MAP_LIST.map(m => m.id);
 const mapOk = (map, mode) => mapsFor(mode).includes(map);
 const whyNot = (mode) => `${MODES[mode].name} needs ${mapsFor(mode).map(id => MAP_LIST.find(m => m.id === id).name).join(' or ')}`;
 if (!mapOk(selMap, selMode)) selMap = mapsFor(selMode)[0];
 $('pause-mode-seg').innerHTML = MODE_LIST.map(m => `<button type="button" data-m="${m}" title="${MODES[m].name}">${MODES[m].short}</button>`).join('');
-$('mode-seg').innerHTML = MODE_LIST.map(m => `<button type="button" role="radio" class="modecard" data-m="${m}">${MODE_ART[m]}<b>${MODES[m].name}</b><small>${MODE_TAG[m]}</small></button>`).join('');
+$('mode-seg').innerHTML = MODE_LIST.map(m => `<button type="button" role="radio" class="modecard" data-m="${m}">${MODE_ART[m]}<b><span class="mc-full">${MODES[m].name}</span><span class="mc-short">${MODES[m].name.length > 12 ? MODES[m].short : MODES[m].name}</span></b><small>${MODE_TAG[m]}</small></button>`).join('');
 $('map-sel').innerHTML = MAP_LIST.map((m) => `<button type="button" role="radio" class="mapbtn" data-map="${m.id}">${MAP_ART[m.id] || ''}<b>${m.name}</b></button>`).join('');
 $('pause-map-seg').classList.add('seg2');
 $('pause-map-seg').innerHTML = MAP_LIST.map(m => `<button type="button" data-map="${m.id}">${m.name}</button>`).join('');
@@ -369,7 +380,7 @@ async function enterTouchLandscape() {
 async function start(mode) {
   enterLockedFullscreen();
   enterTouchLandscape();
-  initAudio(); setVolume(settings.volume);
+  initAudio(); setVolume(settings.volume); music.warm();
   const opts = commonOpts();
   if (mode === 'online') {
     let room = normRoom($('room').value);
@@ -399,7 +410,7 @@ async function start(mode) {
   game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
   if (padActive()) game.altInput = true; else lock();
-  resScale = 1; slow = 0; checkTurn();
+  resScale = 1; slow = 0; fast = 0; noShadow = false; applyQuality(); checkTurn();
 }
 
 function leaveToMenu(msg = '') {
@@ -612,11 +623,15 @@ $('plist').addEventListener('click', (e) => {
   else game.requestAfk(id, b.dataset.act === 'afk');
   renderPause();
 });
+let mouseAvg = 0;
 document.addEventListener('mousemove', (e) => {
   if (!game || document.pointerLockElement !== canvas) return;
   game.input.lastInput = performance.now();
-  // ignore occasional giant spikes some browsers produce
-  if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;
+  // some browsers now and then report one giant jump: drop it only when it is far out of line with the last
+  // few moves, so a fast flick (a quick 360) is never thrown away
+  const m = Math.max(Math.abs(e.movementX), Math.abs(e.movementY));
+  if (m > 300 && m > 7 * mouseAvg + 60) return;
+  mouseAvg = mouseAvg * 0.7 + m * 0.3;
   game.input.direct = false; game.input.dx += e.movementX; game.input.dy += e.movementY;
 });
 document.addEventListener('mousedown', (e) => {
@@ -678,7 +693,7 @@ function applyKeyLabels() {
   const labels = {};
   for (const a of ACTIONS) labels[a.id] = binds[a.id] && binds[a.id][0] ? keyName(binds[a.id][0]) : '—';
   const pad = padActive() && padInfo();
-  Object.assign(labels, { aim: 'RMB', fire: 'LMB' }, pad ? padLabels(pad.kind, settings.padMap) : touchMode ? { jump: 'JUMP', crouch: 'SLIDE', reload: 'RELOAD', grenade: 'NADE', blink: 'BLINK', use: 'USE', buy: 'BUY', map: 'MAP', scores: 'SCORES', view: 'VIEW', aim: 'AIM', fire: 'FIRE', primary: 'SWAP', sidearm: 'SWAP', knife: 'SWAP' } : {});
+  Object.assign(labels, { aim: 'RMB', fire: 'LMB' }, pad ? padLabels(pad.kind, settings.padMap) : touchMode ? { jump: 'HOP', crouch: 'SKID', reload: 'REFILL', grenade: 'TOSS', blink: 'WARP', use: 'GRAB', buy: 'BUY', map: 'MAP', scores: 'SCORES', view: 'VIEW', aim: 'FOCUS', fire: 'FIRE', primary: 'SWAP', sidearm: 'SWAP', knife: 'SWAP' } : {});
   setPanelKey(labels.buy);
   if (game) game.hud.setKeys(labels);
 }
@@ -711,8 +726,18 @@ function frame(t) {
   lastRaf = performance.now();
   fpsFrames++; worst = Math.max(worst, t - last);
   if (t - fpsT > 500 && isPhoneRun() && game.match.phase === 'play') {
-    slow = fpsFrames * 1000 / (t - fpsT) < 42 ? slow + 1 : 0;
-    if (slow >= 4 && resScale > 0.55) { slow = 0; resScale = Math.max(0.55, resScale - 0.15); applyQuality(); }
+    // every half second: under 45 fps three times running drops the resolution a step (and at the bottom, the
+    // shadows); five steady seconds at full speed earns a step back
+    const fps = fpsFrames * 1000 / (t - fpsT);
+    slow = fps < 45 ? slow + 1 : 0; fast = fps > 56 ? fast + 1 : 0;
+    if (slow >= 3) {
+      slow = 0;
+      if (resScale > 0.6) { resScale = Math.max(0.6, resScale - 0.15); applyQuality(); }
+      else if (!noShadow && settings.quality !== 'low') { noShadow = true; applyQuality(); }
+    } else if (fast >= 10) {
+      fast = 0;
+      if (resScale < 1) { resScale = Math.min(1, resScale + 0.1); applyQuality(); }
+    }
   }
   if (t - fpsT > 500) { if (settings.showFps && game) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (t - fpsT))} FPS · ${worst.toFixed(0)}ms`; fpsFrames = 0; fpsT = t; worst = 0; }
   // rAF timestamps can trail performance.now() used by the fallback timer, so clamp at 0

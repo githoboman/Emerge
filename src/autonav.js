@@ -66,8 +66,9 @@ export function autoNav(world, { minX, maxX, minZ, maxZ, maxY = 20, step = 3, ro
     }
   }
 
+  let K = 1;   // the map can be stretched across the ground after the graph is built: cells are looked up in the old units
   const near = (p, maxD = 6, dyW = 2.5, test = null) => {
-    const ci = Math.round((p[0] - minX - ox) / step), cj = Math.round((p[2] - minZ - oz) / step), span = Math.ceil(maxD / step);
+    const ci = Math.round((p[0] / K - minX - ox) / step), cj = Math.round((p[2] / K - minZ - oz) / step), span = Math.ceil(maxD / step);
     let best = -1, bd = Infinity;
     for (let i = ci - span; i <= ci + span; i++) for (let j = cj - span; j <= cj + span; j++) {
       const list = grid.get(gk(i, j)); if (!list) continue;
@@ -125,7 +126,7 @@ export function autoNav(world, { minX, maxX, minZ, maxZ, maxY = 20, step = 3, ro
   for (const [k, list] of grid) grid.set(k, list.filter(i => remap[i] >= 0));
   const oldNear = near;
   return {
-    nodes: out, index: {}, walk,
+    nodes: out, index: {}, walk, stretch: (k) => { K = k; },
     near: (p, test) => { const k = oldNear(p, 9, 2.5, test); return k >= 0 ? remap[k] : -1; },
   };
 }

@@ -985,14 +985,14 @@ body.ingame #pad-toast { bottom: 110px; transform: translate(-50%, 220px); }
 .pk { width: min(1120px, 100%); max-height: 100%; display: grid; grid-template-columns: 1.15fr 1fr auto; gap: 16px; padding: 18px 22px 22px; background: var(--paper); border: 3px solid var(--ink); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); animation: pk-in 160ms ease-out; }
 @keyframes pk-in { from { transform: translateY(14px); opacity: 0; } }
 .pk-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; } .pk-head h2 { margin: 0; font: 400 26px/1 var(--font-big); } .pk-head .pop-x { font-size: 20px; padding: 4px 10px; color: var(--ink); }
-#mode-seg { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+#mode-seg { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .modecard { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; padding: 14px 13px 13px; text-align: left; border: 3px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); cursor: pointer; transition: transform 120ms, background 120ms; }
 .modecard svg { width: 46px; height: 46px; padding: 7px; border-radius: 13px; border: 2px solid var(--ink); background: #c7e3f5; box-sizing: border-box; }
 .modecard:nth-child(2) svg { background: #ffdca8; } .modecard:nth-child(3) svg { background: #f5ccd3; } .modecard:nth-child(4) svg { background: #cfe6c2; } .modecard:nth-child(5) svg { background: #ddd2f2; }
 .modecard b { font: 400 16px/1.05 var(--font-big); } .modecard small { font-size: 12.5px; font-weight: 650; line-height: 1.25; color: var(--fg-muted); }
 .modecard:hover, .mapbtn:hover { transform: translateY(-2px); background: var(--bg); }
 .modecard.on { background: var(--leaf); color: #fff; box-shadow: 0 0 0 3px var(--sun); } .modecard.on small { color: #fff; } .modecard.on svg { color: var(--ink); background: var(--sun); }
-#map-sel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+#map-sel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
 .mapbtn { padding: 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 14px; background: #fff; box-shadow: none; text-align: left; transition: transform 120ms; }
 .mapbtn svg { display: block; width: 100%; height: 84px; border-bottom: 3px solid var(--ink); } .mapbtn b { display: block; padding: 7px 10px 8px; font: 800 14px/1.1 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mapbtn.on { color: #fff; }
@@ -1112,3 +1112,55 @@ body.touchedit .t-btn, body.touchedit .t-top { outline: 2px dashed rgba(255, 255
 #ctl-keys .bind span { overflow-wrap: normal; } @media (max-height: 540px) { #ctl-keys .bind { grid-template-columns: minmax(0, 1fr) minmax(0, 56px) minmax(0, 56px); padding-block: 3px; } }
 .tab-body, .pause-card { transition: none !important; }   /* src/fit.js measures these: they must not ease into a new size */
 @media (min-width: 560px) and (max-width: 1100px) and (min-height: 541px) { #tab-settings.on { grid-template-columns: repeat(2, 1fr); } }
+
+/* Gno.land on a phone lying down: sub-tabs down the side with the bounty under them, the stats as one thin line,
+   and the open pane gets all the height that is left. Lists grow into the space and turn pages after that. */
+@media (max-height: 540px) and (min-width: 600px) {
+  #tab-gno.on { display: grid; grid-template-columns: 136px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "ov ov" "sub msg" "sub pane" "bn pane"; column-gap: 10px; padding: 8px 12px 10px; }
+  #tab-gno .gno-overview { grid-area: ov; margin: 0 0 7px; padding: 3px 10px; font-size: 11.5px; }
+  #tab-gno .gno-bounty { grid-area: bn; margin: 6px 0 0; padding: 6px 8px; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 10.5px; line-height: 1.25; overflow: hidden; }
+  #tab-gno .gno-bounty b { font-size: 12px; } #tab-gno .gno-bounty span:not(.bounty-pill) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } #tab-gno .gno-bounty .bounty-pill { font-size: 10px; padding: 2px 7px; }
+  #tab-gno .gno-subbar { grid-area: sub; display: flex; flex-direction: column; gap: 5px; padding: 0; margin: 0; border: 0; align-self: start; }
+  #tab-gno .gno-subtab { padding: 7px 8px; font-size: 13px; text-align: left; }
+  #tab-gno .gno-toast { grid-area: msg; margin: 0 0 6px !important; font-size: 12px; }
+  #tab-gno .gno-pane { grid-area: pane; min-height: 0; } #tab-gno .gno-pane.on { display: flex; flex-direction: column; }
+  #tab-gno .gno-box { flex: 1; min-height: 0; padding: 9px 12px; gap: 7px; }
+  #tab-gno input:not([type=checkbox]), #tab-gno select { padding: 7px 10px; font-size: 13px; }
+  #tab-gno .gno-statbox { padding: 7px 10px; font-size: 12px; line-height: 1.4; }
+  #tab-gno .lb-body, #tab-gno .tr-body { font-size: 12px; }
+  #lb-body, #clans-body, #wg-body, #tr-body { height: auto; flex: 1 1 0; min-height: 44px; overflow: hidden; } #lb-matches { height: 46px; flex: none; }
+  /* profile: settings on the left, the callsign lookup on the right */
+  #gsub-profile .gno-box { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-content: start; column-gap: 14px; }
+  #gsub-profile .gno-box > * { grid-column: 1; } #gsub-profile .gno-box > .gno-row { flex-wrap: nowrap; } #gsub-profile .gno-box > .gno-row select { flex: 1 1 0; width: auto; min-width: 0; }
+  #gsub-profile .gno-lookup { grid-column: 2; grid-row: 1 / span 6; align-self: start; margin: 0; padding: 0 0 0 14px; border-top: 0; border-left: 2px solid var(--border-subtle); }
+  #gsub-profile .gp-swatches { gap: 5px; }
+  #tr-body { align-content: start; gap: 6px; } #tab-gno .tr-item { padding: 5px 8px; }
+  #tab-gno.on { grid-template-rows: auto auto minmax(min-content, 1fr) auto; }
+}
+@media (max-height: 420px) and (min-width: 600px) {
+  #tab-gno .gno-subbar { gap: 4px; } #tab-gno .gno-subtab { padding: 5px 8px; font-size: 12.5px; }
+  #tab-gno .gno-bounty { padding: 5px 7px; gap: 2px; } #tab-gno .gno-bounty > div { width: 100%; min-width: 0; } #tab-gno .gno-bounty b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 11.5px; }
+  #tab-gno .gno-bounty span:not(.bounty-pill) { display: none; }
+}
+
+/* Battle Royale: the storm line under the top bar, and a purple edge while you are caught outside */
+#storm { position: absolute; top: 118px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 5px 13px; border-radius: 999px; background: rgba(38, 16, 66, 0.74); color: #fff; font: 800 12.5px/1.2 var(--font-ui); letter-spacing: 0.4px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+#storm[hidden] { display: none; } #storm b { color: #e2c9ff; } #storm i { font-style: normal; color: #ffd0dc; } #storm.out { background: rgba(150, 28, 92, 0.88); }
+#storm-tint { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.35s; box-shadow: inset 0 0 170px 44px rgba(140, 60, 255, 0.55); }
+#storm-tint.on { opacity: 1; }
+@media (max-height: 540px) { #storm { top: 84px; font-size: 11px; padding: 4px 10px; } }
+
+/* touch buttons: a drawn icon with a small word under it (fire and the top bar are icon only) */
+.t-btn.t-has-ico, .t-top.t-has-ico { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
+.t-ico { width: 26px; height: 26px; flex: none; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45)); pointer-events: none; }
+.t-btn.sm .t-ico { width: 22px; height: 22px; }
+.t-btn.fire .t-ico { width: 40px; height: 40px; }
+.t-btn.jump .t-ico { width: 30px; height: 30px; }
+.t-top .t-ico { width: 19px; height: 19px; }
+.t-top.t-has-ico { min-width: 42px; padding: 0 8px; }
+.t-lbl { font: 800 8.5px/1 var(--font-ui); letter-spacing: 0.6px; opacity: 0.92; pointer-events: none; }
+.t-btn.jump .t-lbl { font-size: 9px; }
+
+/* six modes side by side: long mode names use their short form when the screen is narrow or short */
+.mc-short { display: none; }
+@media (max-height: 540px), (max-width: 1000px) { .mc-full { display: none; } .mc-short { display: inline; } }

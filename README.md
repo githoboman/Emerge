@@ -2,13 +2,13 @@
 
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
-- **Live Gno.land Realm (`onyx-1` v2):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
-- **Download Android App:** **[emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Live Gno.land Realm (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
+- **Download Android App:** **[emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.2.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.2.1-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
@@ -19,15 +19,17 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 - **Opening story:** a 20-second scene drawn live with the game's own characters. It plays once and can be skipped; **Settings → Watch the story** plays it again
 - **Characters:** ten to choose from (a fox, a bee, a garden gnome, an axolotl, a mushroom and more), each with its own body, hands and secondary motion. The choice is cosmetic: everyone has the same hitbox and speed.
 - **World interactions** (on the two toy-scale maps): ziplines, bouncers, puffballs that explode and set each other off, pickups (health, utility, and a damage-boosting Sugar Rush), and loose props you can kick and shoot around (Rapier physics, visual only)
-- **Maps** (original layouts, built from classic arena-design principles):
-  - **Overgrown:** a back garden seen from four centimetres up, 156 x 104 m. Toadstools, a hollow log, flowerpots, a pond and a tree stump in the middle.
-  - **Lights Out:** a study desk at night, 128 x 84 m. Books, dominoes, a keyboard and a chessboard.
+- **Maps** (original layouts, built from classic arena-design principles). Every map is built at its drawn size and then stretched 1.6× across the ground (`src/maps/stretch.js`): rooms, streets and the gaps between things are wider, while stairs, ledges, jump heights and movement stay the same. Nothing extra is drawn, so it costs no performance. Add `?stretch=1` to the address to play the original sizes:
+  - **Overgrown:** a back garden seen from four centimetres up, 250 x 166 m. Toadstools, a hollow log, flowerpots, a pond and a tree stump in the middle.
+  - **Lights Out:** a study desk at night, 205 x 134 m. Books, dominoes, a keyboard and a chessboard.
   - **Maple Court:** two houses facing each other across a cul-de-sac, with staggered trucks, side yards and backyards for flanking, and trampolines up to the roofs.
   - **Sunstone:** a desert market town with three lanes (a long road, a mid street with an arch choke, and a covered bazaar) crossing at a central plaza, plus rooftops and walled team bases.
   - **Saltworks:** a 5v5 plant & defuse map in a coastal salt works, with two sites (a boiling-house yard and a sunken boat slip) linked by a terraced mid courtyard.
   - **Drill Hall:** a compact, mirrored indoor warehouse for 1v1 and 2v2. Plywood and drywall can be shot through; concrete and steel stop bullets.
+  - **The Sandpit:** a playground sandpit, 192 x 192 m, built for Battle Royale. A big sandcastle in the middle (its keep is reached by a jump pad), four smaller forts, upturned buckets, a dump truck and loot crates everywhere.
 - **Modes:**
   - **Takeover:** up to 8 v 8 over five zones, on the two toy-scale maps. Every zone you hold pays a point a second and the centre pays double; first to 1500.
+  - **Battle Royale:** one life each, on The Sandpit. Everyone starts with a pistol and opens loot crates for a real gun. A storm circle closes in five steps (shown on the minimap, the dashed ring is where it goes next) and hurts anyone outside it. Last one standing wins.
   - **Free For All:** first to 20 kills.
   - **Team Deathmatch:** first team to 40 kills.
   - **Capture the Flag:** 3 captures wins. Dropped flags return after 15 seconds, and you can't blink while carrying the flag.
@@ -99,7 +101,7 @@ The Android app and mobile browsers use a dedicated **landscape multi-touch HUD*
 
 | Control | Location | Action |
 |---|---|---|
-| **Floating Virtual Joystick** | Left 40% of screen | Touch & drag anywhere on the left for 8-direction movement |
+| **Floating Virtual Joystick** | Left 40% of screen | Touch & drag anywhere on the left to move in any direction: push a little to walk, all the way to run. The stick follows your thumb if it slides past the edge |
 | **Touch Look** | Right 60% of screen | Drag anywhere outside buttons to aim & turn (also works while holding **FIRE**) |
 | **FIRE** | Bottom-right (large red button) | Hold to shoot; drag finger while firing to track moving targets |
 | **AIM** | Above FIRE | Tap to toggle Aim Down Sights / sniper scope |
@@ -108,8 +110,10 @@ The Android app and mobile browsers use a dedicated **landscape multi-touch HUD*
 | **RELOAD** | Right of AIM | Reload current weapon |
 | **SWAP** | Secondary cluster | Cycle between primary, sidearm, and knife |
 | **NADE / BLINK / USE** | Secondary cluster | Throw frag grenade / throw & warp to blink disc / hold to plant or defuse |
-| **PAUSE / SCORES / MAP / BUY / VIEW** | Top center bar | Open pause menu, hold for scoreboard, toggle full map, open loadout/buy menu, or switch first / third person |
+| **Pause / Scores / Map / Buy / View** (icons) | Top center bar | Open pause menu, hold for scoreboard, toggle full map, open loadout/buy menu, or switch first / third person |
 | **Android Back Button** | System gesture / button | Toggle pause in-game, close buy menu, or minimize app from main menu |
+
+Every button has its own drawn icon. The smaller ones also carry a word: **FOCUS** (aim), **REFILL** (reload), **SKID** (slide), **HOP** (jump), **GRAB** (use), **WARP** (blink), **TOSS** (grenade) and **SWAP**. The big red button is fire.
 
 **Make the buttons your size:** open **Controls → Touch → Open the editor** (also in Settings and the pause menu). Drag any button to move it, pinch or use the slider to size it, and set the size of all buttons, the move stick and how see-through they are. The layout is saved on the device.
 
@@ -139,21 +143,21 @@ In menus the left stick or D-pad moves the highlight, **A** selects, **B** goes 
 
 ## First person or third person
 
-Pick the view next to the mode on the Play screen, in Settings, or switch at any time with **T**, the touch **VIEW** button or **D-pad Down**. In third person the camera sits over the shoulder and slides in before it can go through a wall. Shots still leave from your character and go to whatever the crosshair is on; a small ✕ appears when something is in the way. Sniper scopes zoom in as usual. Movement and hit detection are the same in both views, so players in either can share a room.
+Pick the view next to the mode on the Play screen, in Settings, or switch at any time with **T**, the touch **View** button or **D-pad Down**. The camera glides between the two views instead of cutting. Hold **T** in third person to swap shoulders. In third person the camera sits over the shoulder and slides in before it can go through a wall. Shots still leave from your character and go to whatever the crosshair is on; a small ✕ appears when something is in the way. Sniper scopes zoom in as usual. Movement and hit detection are the same in both views, so players in either can share a room.
 
 ## Phones
 
-Emerge is played in landscape. Open it upright on a phone and it asks you to turn the phone (with a button that does it for you where the browser allows). Turning upright during a solo match holds the match until you turn back. If a phone cannot keep up, the game lowers its drawing resolution by itself.
+Emerge is played in landscape. Open it upright on a phone and it asks you to turn the phone (with a button that does it for you where the browser allows). Turning upright during a solo match holds the match until you turn back. Graphics are tuned per device. A desktop gets everything. A phone browser gets lighter grass, at most 1.5× screen density and plain shadows. The Android app is the lightest: lower resolution again, small shadow maps updated less often, simpler far-away characters and no idle toy animations unless you pick High. If a phone still cannot keep up, the game lowers its drawing resolution by itself, then turns shadows off, and raises the resolution again once it is running smoothly.
 
 ## Android App
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** (3.4 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** (3.4 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.2.0.apk](release/emerge-v2.2.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -206,14 +210,18 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 ## Performance
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
+- **Music** is rendered once into looping layers when a match starts, so it keeps playing through a stutter. In big fights, far-away sound effects are dropped instead of overloading the phone's audio.
+- **Look:** the gamepad right stick uses a smooth response curve measured on the stick's whole tilt, so rolling it round turns at an even speed, with a turn boost when held at the edge (about 1.5 s for a full 360). Fast mouse flicks are never dropped, and aim assist does not slow a fast swing.
+- **Game pace:** the world runs at 90% of real time (`GAME_PACE` in `src/config.js`), which keeps every move the same shape, just a little calmer.
+- **Guns** for you and every other player are built in quiet moments after a match loads, so buying or picking up a new gun doesn't stall the game.
 
 ## Gno.land Integration (`onyx-1` Testnet + Mainnet-Ready)
 
-Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet.
+Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet. All 7 maps (including **The Sandpit**) and all 6 modes (including **Battle Royale**) are live on `v3` and recorded on-chain (`REALM_HAS_ROYALE = true`).
 
-- **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge_elo` (v2 deployed on `onyx-1` at height `1905247`; v1 at `1788550`) — deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **6 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`) and **5 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`), verified with `gno test`.
-- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge` (v2 deployed on `onyx-1` at height `1905254`; v1 at `1788553`)
-  - **Live gnoweb**: https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v2/emerge
+- **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge_elo` (v3 deployed on `onyx-1` at height `1930787`; v2 at `1905247`; v1 at `1788550`) — deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **7 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`, `sandpit`) and **6 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`, `br`/Battle Royale), verified with `gno test`.
+- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge` (v3 deployed on `onyx-1` at height `1930789`; v2 at `1905254`; v1 at `1788553`)
+  - **Live gnoweb**: https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
   - **RPC Endpoint**: `https://rpc.onyx.testnets.gno.land` (fallback: `https://gno.rpc.testnet.cumulo.me`, `chain-id: onyx-1`)
   - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?clans`, `?bounty`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
   - **On-Chain Clans & Squad Leaderboard (`[TAG]`)**: players create or join 2–5 character clans (`CreateClan`, `JoinClan`, `LeaveClan`) whose members' combined ELO ranks on `GetClansJSON()` and `?clans`.

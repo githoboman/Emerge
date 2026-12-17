@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CHARACTERS, charOf, dress } from './characters.js';
 import { fusePart } from './sculpt.js';
 import { CHAR_MAT, strandMesh } from './surface.js';
-import { worldGun } from './viewmodel.js';
+import { worldGun, warmWorldGuns } from './viewmodel.js';
 
 
 const shared = {};
@@ -80,7 +80,7 @@ export class Avatar {
     dress(this, CHARACTERS[this.char], mat, color, mat('#0b0c10', color));
     // weapon pivot at chest
     this.gunPivot = group(this.torso, 0.1, 0.33, -0.1); this.gunPivot.rotation.order = 'YXZ';
-    this.guns = {};
+    this.guns = {}; if (!bust) warmWorldGuns(color, CHAR_MAT);
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.02, -0.56); this.gunPivot.add(this.muzzle);
 
     this.tag = makeNameTag(name, color);

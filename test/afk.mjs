@@ -34,7 +34,7 @@ await new Promise(r=>setTimeout(r,800));
 console.log('afk target hp after hit:', await pages[t1].evaluate(() => window.__hoptown.game.local.hp), dmg);
 await pages[t1].screenshot({path:'test/shots/afk-view.png'});
 // AFK player presses ENTER to return
-await pages[t1].evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.input.pressed.add('Enter'); });
+await pages[t1].evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.input.lastInput = performance.now(); g.input.pressed.add('Enter'); });
 await new Promise(r=>setTimeout(r,1500));
 console.log('after ENTER', JSON.stringify(await info(pages[t1])));
 // host opens pause (online) -> screenshot list

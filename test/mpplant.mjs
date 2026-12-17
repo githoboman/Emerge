@@ -8,7 +8,7 @@ async function open(name) {
   await p.evaluate((n) => { document.getElementById('name').value = n; document.getElementById('room').value = 'PLNT'; document.getElementById('bots').value = 2;
     document.querySelector('#mode-seg [data-m="plant"]').click(); }, name);
   await p.evaluate(() => window.__start('online'));
-  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.helpShown = false; g.helpUntil = Infinity; });
+  await p.evaluate(() => { const g = window.__hoptown.game; g.forceInput = true; g.input.lastInput = 1e12; g.helpShown = false; g.helpUntil = Infinity; });
   return p;
 }
 const A = await open('Alice');

@@ -208,13 +208,19 @@ export function createOrganics(K, world) {
   return { put, P, cylCol, tunnelCol, build };
 }
 
+// Phones (and the Android app) get light grass: shorter, about half the tufts, two blades a tuft.
+export const GRASS = { lite: false };
+
 // Wind-blown grass / clover tufts. place(rnd) -> [x, y, z, scale, colour] | null
 export function plantGrass(group, count, place, seed = 5) {
-  const rnd = rngOf(seed);
+  const rnd = rngOf(seed), lite = GRASS.lite, tall = lite ? 0.6 : 1;
+  // maps are stretched 1.6x wider after they are built: a desktop gets more tufts to cover the bigger ground,
+  // phones and the app keep the same small number (spread thinner) so they cost nothing extra
+  count = Math.round(count * (lite ? 0.5 : 1.6));
   const blade = new THREE.BufferGeometry();
   const v = [], n = [], ix = [];
-  for (let b = 0; b < 3; b++) {
-    const a = b * 2.1, c = Math.cos(a), s = Math.sin(a), o = v.length / 3, w = 0.055, ox = c * 0.07, oz = s * 0.07;
+  for (let b = 0; b < (lite ? 2 : 3); b++) {
+    const a = b * (lite ? 3.14 : 2.1), c = Math.cos(a), s = Math.sin(a), o = v.length / 3, w = 0.055, ox = c * 0.07, oz = s * 0.07;
     v.push(ox - s * w, 0, oz + c * w, ox + s * w, 0, oz - c * w, ox + c * 0.12 - s * w * 0.7, 0.55, oz + s * 0.12 + c * w * 0.7, ox + c * 0.12 + s * w * 0.7, 0.55, oz + s * 0.12 - c * w * 0.7, ox + c * 0.3, 1, oz + s * 0.3);
     for (let i = 0; i < 5; i++) n.push(0, 1, 0);
     ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4);
@@ -240,7 +246,7 @@ export function plantGrass(group, count, place, seed = 5) {
   for (const list of cells.values()) {
     const im = new THREE.InstancedMesh(blade, mat, list.length);
     list.forEach((q, i) => {
-      _m.compose(new THREE.Vector3(q[0], q[1], q[2]), _q.setFromEuler(_e.set(0, rnd() * 6.28, 0)), new THREE.Vector3(q[3], q[3] * (0.8 + rnd() * 0.6), q[3]));
+      _m.compose(new THREE.Vector3(q[0], q[1], q[2]), _q.setFromEuler(_e.set(0, rnd() * 6.28, 0)), new THREE.Vector3(q[3], q[3] * (0.8 + rnd() * 0.6) * tall, q[3]));
       im.setMatrixAt(i, _m); im.setColorAt(i, _c.set(q[4]).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08));
     });
     im.receiveShadow = true; im.castShadow = false; im.name = 'grass'; im.computeBoundingSphere();

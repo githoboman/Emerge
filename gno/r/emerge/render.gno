@@ -29,14 +29,14 @@ func Render(path string) string {
 	if strings.HasPrefix(path, "map/") {
 		m := strings.TrimPrefix(path, "map/")
 		if !emerge_elo.IsValidMap(m) {
-			return "# Unknown Arena Map\n\nValid maps: `garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`.\n"
+			return "# Unknown Arena Map\n\nValid maps: `garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`, `sandpit`.\n"
 		}
 		return renderFilteredBoard("Arena Map: "+strings.ToUpper(m), "map:"+m)
 	}
 	if strings.HasPrefix(path, "mode/") {
 		mo := strings.TrimPrefix(path, "mode/")
 		if !emerge_elo.IsValidMode(mo) {
-			return "# Unknown Mode\n\nValid modes: `zones`, `ffa`, `tdm`, `ctf`, `plant`.\n"
+			return "# Unknown Mode\n\nValid modes: `zones`, `ffa`, `tdm`, `ctf`, `plant`, `br`.\n"
 		}
 		return renderFilteredBoard("Mode: "+strings.ToUpper(mo), "mode:"+mo)
 	}
@@ -56,8 +56,8 @@ func Render(path string) string {
 	b.WriteString("# Emerge Arena — On-Chain Leaderboard, Clans, Bounties & Wagers\n\n")
 	b.WriteString("Fast-movement browser & Android arena shooter backed by Gno.land (`emerge_elo` + Clans + Daily Bounties + `GRC721` trophies + `GNOT` escrow rooms).\n\n")
 	b.WriteString("Views: **Overview** · [Clans](?clans) · [Daily Bounty](?bounty) · [Matches](?matches) · [GRC721 Trophies](?trophies) · [GNOT Wager Rooms](?wagers) · ")
-	b.WriteString("Maps: [Garden](?map/garden) / [Desk](?map/desk) / [Maple](?map/maple) / [Sunstone](?map/sunstone) / [Saltworks](?map/saltworks) / [Drill](?map/drill) · ")
-	b.WriteString("Modes: [Takeover](?mode/zones) / [FFA](?mode/ffa) / [TDM](?mode/tdm) / [CTF](?mode/ctf) / [Plant](?mode/plant)\n\n")
+	b.WriteString("Maps: [Garden](?map/garden) / [Desk](?map/desk) / [Maple](?map/maple) / [Sunstone](?map/sunstone) / [Saltworks](?map/saltworks) / [Drill](?map/drill) / [Sandpit](?map/sandpit) · ")
+	b.WriteString("Modes: [Takeover](?mode/zones) / [FFA](?mode/ffa) / [TDM](?mode/tdm) / [CTF](?mode/ctf) / [Plant](?mode/plant) / [Royale](?mode/br)\n\n")
 
 	spec := activeBountyForDay(currentDayEpoch())
 	b.WriteString("> **Today's Arena Bounty — " + spec.Title + " (+" + strconv.Itoa(spec.BonusELO) + " ELO):** " + spec.Desc + "\n\n")

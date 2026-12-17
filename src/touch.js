@@ -1,4 +1,5 @@
 // On-screen multi-touch controls for mobile / tablet play.
+import { dressTouchButtons } from './touchicons.js';
 
 const JOY_SIZE = 60;
 const JOY_THRESH = 0.3;
@@ -21,6 +22,7 @@ export function createTouchController(hooks) {
   const overlay = document.getElementById('touch');
   const joyEl = document.getElementById('t-joy');
   const knobEl = document.getElementById('t-knob');
+  dressTouchButtons(overlay);
   const aimBtn = overlay.querySelector('[data-act="aim"]');
 
   const pointers = new Map(); // pointerId -> state
@@ -32,26 +34,12 @@ export function createTouchController(hooks) {
   let fireCount = 0;
   let aimOn = false;
 
+  // The stick is analog: any direction, and a light push walks. (It used to press W/A/S/D, which only
+  // allowed eight directions and felt stiff.)
   function updateJoyKeys(nx, ny) {
     const g = hooks.getGame();
     if (!g) return;
-    const want = new Set();
-    if (ny < -JOY_THRESH) want.add('KeyW');
-    if (ny > JOY_THRESH) want.add('KeyS');
-    if (nx < -JOY_THRESH) want.add('KeyA');
-    if (nx > JOY_THRESH) want.add('KeyD');
-    for (const k of joyHeld) {
-      if (!want.has(k)) {
-        joyHeld.delete(k);
-        g.input.keys.delete(k);
-      }
-    }
-    for (const k of want) {
-      if (!joyHeld.has(k)) {
-        joyHeld.add(k);
-        g.input.keys.add(k);
-      }
-    }
+    g.input.touchStick = Math.hypot(nx, ny) > 0.12 ? [nx, ny] : null;
   }
 
   function reset(clearAim = true) {
@@ -61,6 +49,7 @@ export function createTouchController(hooks) {
     }
     pointers.clear();
     if (g && g.input) {
+      g.input.touchStick = null;
       for (const k of joyHeld) g.input.keys.delete(k);
       for (const k of keyHeld) g.input.keys.delete(k);
       g.input.mouseL = false;
@@ -156,6 +145,9 @@ export function createTouchController(hooks) {
       let dy = e.clientY - joyY;
       const dist = Math.hypot(dx, dy), JOY_RADIUS = JOY_SIZE * hooks.joySize();
       if (dist > JOY_RADIUS) {
+        // the base follows a thumb that slides past the ring, so you never lose the stick mid-fight
+        const over = dist - JOY_RADIUS; joyX += dx / dist * over; joyY += dy / dist * over;
+        if (joyEl) { joyEl.style.left = joyX + 'px'; joyEl.style.top = joyY + 'px'; }
         dx = dx / dist * JOY_RADIUS;
         dy = dy / dist * JOY_RADIUS;
       }
@@ -184,6 +176,7 @@ export function createTouchController(hooks) {
       if (joyEl) joyEl.classList.remove('on');
       if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
       if (g) {
+        g.input.touchStick = null;
         for (const k of joyHeld) g.input.keys.delete(k);
       }
       joyHeld.clear();

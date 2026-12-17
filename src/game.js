@@ -1,6 +1,6 @@
 // Core game: players, combat, projectiles, match flow, networking glue and rendering.
 import * as THREE from 'three';
-import { SIM_DT, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
+import { SIM_DT, GAME_PACE, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
 import { buildMap, PLANT_MAPS, ZONE_MAPS } from './maps/index.js';
 import { Interactions, PICKUPS, AMP, JET, puffDefs } from './interact.js';
@@ -20,6 +20,8 @@ import { Hud } from './hud.js';
 import { sfx, setListener } from './audio.js';
 import { Bot, BOT_NAMES } from './bots.js';
 import { PlantMode } from './plant.js';
+import { Royale } from './royale.js';
+import { DEVICE } from './device.js';
 import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
 
 // sheet materials bullets go through (with reduced damage)
@@ -70,6 +72,8 @@ export class Game {
     this._applyEnv();
     this._initFlags();
     this.vm = new ViewModel(opts.color, renderer);
+    setTimeout(() => this.vm.warm(renderer), 1500);   // ready every gun before anyone buys one
+    setTimeout(() => { if (!this.vm.dead && this.local) this.tp.body(); }, 2600);   // and your own body, for the first switch to third person
     { const c = CHARACTERS[charOf(opts.char)]; setHands(c.hand, c.sleeve); }
     this.hud = new Hud();
     this.minimap = new Minimap(this);
@@ -78,6 +82,7 @@ export class Game {
     this.tp = new ThirdPerson(this);
     this.plant = MODES[this.mode].plant && this.map.plant ? new PlantMode(this) : null;
     this.zones = this._makeZones();
+    this.royale = MODES[this.mode].royale ? new Royale(this) : null;
     this.panelOpen = null;
     this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, char: opts.char, isLocal: true, owner: this.selfId });
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
@@ -96,7 +101,7 @@ export class Game {
     this.brk = new Breakables(this, defs);
     this.inter = new Interactions(this);
     if (this.settings.quality === 'low') this.scene.traverse(o => { if (o.name === 'grass' && o.isInstancedMesh && !o.userData.thin) { o.userData.thin = true; o.count = Math.ceil(o.count * 0.45); } });
-    this.toys = new Toys(this.settings.quality === 'low' ? { map: {} } : this);
+    this.toys = new Toys(DEVICE.p.toys[this.settings.quality || 'medium'] ? this : { map: {} });
   }
   _makeZones() { return MODES[this.mode].zones && this.map.zones ? new Takeover(this) : null; }
   _newAvatar(p) {
@@ -145,6 +150,7 @@ export class Game {
   // ---------------------------------------------------------------- loadouts
   loadoutOf(p) {
     if (this.plant) return { primary: (p.inv && p.inv.primary) || null, secondary: (p.inv && p.inv.secondary) || 'pistol' };
+    if (this.royale) return { primary: p.brGun || null, secondary: 'pistol' };   // pistol to start, crates for the rest
     return p.loadout;
   }
   ownedWeapons(p) { const l = this.loadoutOf(p); return [l.primary, l.secondary, 'knife'].filter(Boolean); }
@@ -353,6 +359,8 @@ export class Game {
     for (const b of this.bots) { b.path = []; b.pi = 0; b.target = null; b.zone = null; b.spot = null; }
     if (this.zones) this.zones.dispose();
     this.zones = this._makeZones();
+    if (this.royale) { this.royale.dispose(); this.royale = null; }
+    if (MODES[this.mode].royale) this.royale = new Royale(this);
     if (this.plant) { this.plant.dispose(); this.plant = null; }
     if (MODES[this.mode].plant && this.map.plant) this.plant = new PlantMode(this);
     if (this.isHost) this.brk.resetAll();
@@ -393,8 +401,8 @@ export class Game {
     scene.add(this.hemi);
     const sun = new THREE.DirectionalLight('#fff3dc', 2.4);
     sun.position.set(28, 44, 22);
-    sun.castShadow = (this.settings.quality || 'medium') !== 'low';
-    const sm = this.settings.quality === 'high' ? 2048 : 1024;
+    sun.castShadow = !!DEVICE.p.shadow[this.settings.quality || 'medium'];
+    const sm = DEVICE.p.shadow[this.settings.quality || 'medium'] || 512;
     sun.shadow.mapSize.set(sm, sm);
     const sc = sun.shadow.camera; sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 130;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
@@ -788,7 +796,7 @@ export class Game {
   kill(victim, killerId, weapon, head) {
     victim.alive = false;
     victim.hp = 0;
-    victim.respawnAt = this.plant ? Infinity : this.time + this.rules.respawn;
+    victim.respawnAt = this.plant || (this.royale && this.match.phase === 'play') ? Infinity : this.time + this.rules.respawn;
     if (victim.blink) { victim.blink.dead = true; victim.blink = null; }
     const msg = { v: victim.id, k: killerId, w: weapon, h: head ? 1 : 0, p: this.posOf(victim).map(r2) };
     if (this.net) this.net.send('death', msg);
@@ -799,6 +807,12 @@ export class Game {
     const v = this.players.get(msg.v);
     if (!v) return;
     v.alive = false; v.zip = null; v.ampUntil = 0; v.jet = 0; v.jetOn = false; v.rj = 0;
+    if (this.royale && this.match.phase === 'play') {         // out for good: note when, for the placings
+      v.respawnAt = Infinity; v.outAt = this.time;
+      const left = [...this.players.values()].filter(p => p.alive && !p.afk).length;
+      v.place = left + 1;
+      if (!v.isLocal && left > 1) this.hud.feedText(`${v.name} is out · ${left} left`, '#c9a2ff');
+    }
     const k = msg.k && msg.k !== msg.v ? this.players.get(msg.k) : null;
     v.deaths++; v.streak = 0; v.killedBy = k ? k.id : null;
     if (msg.p) this.effects.ko([msg.p[0], msg.p[1] + 1, msg.p[2]], v.color, !!msg.h, ((WEAPONS[msg.w] || {}).fx || {}).color);
@@ -989,7 +1003,7 @@ export class Game {
       this.match.winnerTeam = t;
       if (t) for (const p of this.players.values()) if (p.team === t) p.wins++;
     } else {
-      const ranked = [...this.players.values()].sort((a, b) => b.kills - a.kills || b.score - a.score);
+      const ranked = this.royale ? this.royale.ranked() : [...this.players.values()].sort((a, b) => b.kills - a.kills || b.score - a.score);
       const w = ranked[0];
       if (w) { w.wins++; this.match.winner = w.id; }
     }
@@ -1007,7 +1021,7 @@ export class Game {
 
   _onPhase(ph) {
     if (ph === 'warmup') {
-      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; }
+      for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.streak = 0; p.best = 0; p.caps = 0; p.brGun = null; p.outAt = 0; p.place = 0; }
       this.teamScore = { A: 0, B: 0 };
       if (this.plant) this.plant.resetMatch();
       this.inter.reset(); if (this.zones) this.zones.reset();
@@ -1017,7 +1031,13 @@ export class Game {
       this.effects.clearHoles();
       this.hud.scoreboard(false, []);
     }
-    if (ph === 'play' && this.plant) { /* rounds announce themselves */ }
+    if (ph === 'play' && this.royale) {
+      // everybody starts fresh, spread round the map, with a pistol
+      for (const p of this.players.values()) { p.brGun = null; p.outAt = 0; p.place = 0; if (this.simulatedHere(p) && !p.afk) this.spawn(p); }
+      this.inter.reset(); this.royale.begin(); sfx.go();
+      this.hud.announce('DROP IN!', 'One life · loot crates for guns · stay inside the storm');
+    }
+    else if (ph === 'play' && this.plant) { /* rounds announce themselves */ }
     else if (ph === 'play') {
       sfx.go();
       const M = MODES[this.mode], L = this.match.killLimit;
@@ -1030,7 +1050,8 @@ export class Game {
         this.hud.announce(t ? (t === this.local.team ? 'YOUR TEAM WINS!' : `${TEAMS[t].name} WINS`) : 'DRAW', `Round ${this.match.round}`);
       } else {
         const w = this.players.get(this.match.winner);
-        this.hud.announce(w ? (w.isLocal ? 'YOU WIN THE ROUND!' : `${w.name} WINS`) : 'ROUND OVER', `Round ${this.match.round}`);
+        if (this.royale) this.hud.announce(w ? (w.isLocal ? 'LAST ONE STANDING!' : `${w.name} SURVIVED`) : 'NOBODY SURVIVED', w && w.isLocal ? 'Victory royale' : `You placed #${this.local.place || 1}`);
+        else this.hud.announce(w ? (w.isLocal ? 'YOU WIN THE ROUND!' : `${w.name} WINS`) : 'ROUND OVER', `Round ${this.match.round}`);
       }
       this._emitMatchEnd();
     }
@@ -1063,6 +1084,7 @@ export class Game {
     else if (m.phase === 'end' && m.t <= 0) this._startWarmup();
     if (this.mode === 'ctf') this._hostFlags(dt);
     if (this.zones) this.zones.host(dt);
+    if (this.royale) this.royale.host();
     if (this.net && this.time - this.lastMatchSend > 1) this._sendMatch();
   }
 
@@ -1249,7 +1271,7 @@ export class Game {
     net.on('brkhit', (d, from) => { if (this.isHost) this.brk.hostDamage(d.id, Math.min(600, +d.d || 0), from); });
     net.on('tz', (d, from) => { if (from === this.hostId && this.zones && !this.isHost) this.zones.onNet(d); });
     net.on('tzf', (d, from) => { if (from === this.hostId && this.zones && !this.isHost) this.zones.onFlip(d.z, d.o, d.t, d.by); });
-    net.on('pk', (d, from) => { if (from === this.hostId && !this.isHost) this.inter.onTake(d.i, d.id); });
+    net.on('pk', (d, from) => { if (from === this.hostId && !this.isHost) this.inter.onTake(d.i, d.id, d.w); });
     net.on('pkall', (d, from) => { if (from === this.hostId && !this.isHost) this.inter.onAll(d); });
     net.on('pkq', (d, from) => { if (this.isHost && d.id === from && this.inter.items[d.i]) this.inter.take(this.inter.items[d.i], from); });
     net.on('pl', (d, from) => { if (from === this.hostId && this.plant && !this.isHost) this.plant.onNet(d); });
@@ -1393,8 +1415,8 @@ export class Game {
       if (k < bd && this.world.lineOfSight([c.x, c.y, c.z], [q[0], q[1] + h, q[2]])) { bd = k; best = { id: o.id, dy, dp, yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, flat) }; }
     }
     const was = this.aid; this.aid = best; if (!best) return;
-    const near = 1 - bd, slow = 1 - 0.5 * near, busy = inp.mouseL || inp.mouseR || Math.abs(inp.dx) + Math.abs(inp.dy) > 0.5;
-    inp.dx *= slow; inp.dy *= slow;
+    const near = 1 - bd, swing = Math.min(1, Math.hypot(inp.dx, inp.dy) / Math.max(dt, 1e-3) / 900), slow = 1 - 0.5 * near * (1 - swing), busy = inp.mouseL || inp.mouseR || Math.abs(inp.dx) + Math.abs(inp.dy) > 0.5;
+    inp.dx *= slow; inp.dy *= slow;   // the sticky slowdown fades out while swinging fast, so a quick turn never catches on someone
     if (!busy) return;
     if (was && was.id === best.id) {      // follow their motion
       let my = best.yaw - was.yaw; my = Math.atan2(Math.sin(my), Math.cos(my)); const cap = dt * 1.2;
@@ -1405,6 +1427,17 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- main update
+  // Thumbstick (touch or pad) as [forward, right, speed]. Nearly straight lines snap straight, so holding
+  // forward still gets forward-only air control; a light push walks, a firm one runs.
+  _stick() {
+    const a = this.input.touchStick, b = this.input.padStick;
+    const v = a && b ? (Math.hypot(...a) >= Math.hypot(...b) ? a : b) : a || b; if (!v) return null;
+    const m = Math.min(1, Math.hypot(v[0], v[1])); if (m < 0.12) return null;
+    let f = -v[1], r = v[0];
+    if (Math.abs(r) < Math.abs(f) * 0.2) r = 0; else if (Math.abs(f) < Math.abs(r) * 0.2) f = 0;
+    return [f, r, m >= 0.5 ? 1 : 0.6 + 0.8 * m];
+  }
+
   update(dtRaw) {
     const dt = Math.min(dtRaw, 0.1);
     this.time += dt;
@@ -1425,8 +1458,13 @@ export class Game {
     const pressed = inputActive ? inp.pressed : new Set();
 
     // aim includes recoil
-    if (pressed.has('KeyT') && this.opts.onView) this.opts.onView(this.settings.view === 'tp' ? 'fp' : 'tp');
-    this.tp.sync();
+    // view button: a tap switches first / third person; held in third person, it swaps shoulders
+    if (pressed.has('KeyT')) { this._viewT = 1e-4; this._viewHeld = false; }
+    if (this._viewT) {
+      if (keys.has('KeyT')) { this._viewT += dt; if (!this._viewHeld && this._viewT > 0.32 && this.tp.want) { this._viewHeld = true; this.tp.swapShoulder(); } }
+      else { if (!this._viewHeld && this.opts.onView) this.opts.onView(this.settings.view === 'tp' ? 'fp' : 'tp'); this._viewT = 0; }
+    }
+    this.tp.sync(dt);
     let aimPitch = this.view.pitch + this.view.recoil;
     let aimYaw = this.view.yaw + this.view.recoilYaw;
     L.yaw = this.view.yaw; L.pitch = aimPitch;
@@ -1435,7 +1473,8 @@ export class Game {
 
     // --- panels (B): loadout picker, or the buy menu in plant mode
     if (pressed.has('KeyB')) {
-      const want = this.plant ? (this.plant.ph === 'buy' && L.team ? 'buy' : null) : 'loadout';
+      const want = this.royale ? null : this.plant ? (this.plant.ph === 'buy' && L.team ? 'buy' : null) : 'loadout';
+      if (this.royale) this.hud.notice('NO LOADOUTS IN A ROYALE · OPEN LOOT CRATES');
       this.setPanel(this.panelOpen ? null : want);
       if (this.plant && !want) this.hud.notice('BUY MENU ONLY DURING BUY TIME');
     }
@@ -1539,13 +1578,16 @@ export class Game {
     if (L.alive && !frozen && !holding) {
       mvIn.fwd = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
       mvIn.right = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const stick = this._stick();
+      if (stick && !mvIn.fwd && !mvIn.right) { mvIn.fwd = stick[0]; mvIn.right = stick[1]; }
       mvIn.jump = keys.has('Space');
       mvIn.crouch = keys.has('ShiftLeft');
       mvIn.yaw = this.view.yaw;
       mvIn.ads = this.view.ads > 0.5;
       mvIn.speedMul = L.weapon === 'knife' ? KNIFE.speedMul : (WEAPONS[L.weapon].speedMul || 1);
+      if (stick && mvIn.fwd === stick[0]) mvIn.speedMul *= stick[2];
     } else if (L.alive) { mvIn.yaw = this.view.yaw; mvIn.crouch = holding; }
-    this.acc += dt;
+    this.acc += dt * GAME_PACE;
     let steps = 0;
     while (this.acc >= SIM_DT && steps < 24) {
       this.acc -= SIM_DT; steps++;
@@ -1602,7 +1644,7 @@ export class Game {
       if (!p.ms) this._interpRemote(p);
       const pos = this.posOf(p), c = this.camera.position, near = Math.hypot(pos[0] - c.x, pos[2] - c.z) < (p._shadow === false ? 24 : 28);
       if (near !== p._shadow || p._shadowAv !== p.avatar) { p._shadow = near; p._shadowAv = p.avatar; p.avatar.root.traverse(o => { if (o.isMesh && !o.userData.strands) o.castShadow = near; }); }   // far characters skip the shadow pass
-      const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; p.avatar.setDetail(ql !== 'low' && d < (ql === 'high' ? 13 : 8) ? 2 : d < (ql === 'low' ? 5 : 14) ? 1 : 0); }
+      const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; const dd = d / DEVICE.p.detail; p.avatar.setDetail(ql !== 'low' && dd < (ql === 'high' ? 13 : 8) ? 2 : dd < (ql === 'low' ? 5 : 14) ? 1 : 0); }
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
       p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, jet: this.inter.hasJet(p), alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
@@ -1613,6 +1655,7 @@ export class Game {
     this.effects.update(dt, this.camera.position);
     this.brk.update(dt); this.inter.update(dt); this.toys.update(dt);
     if (this.zones) this.zones.update(dt);
+    if (this.royale) this.royale.update(dt);
     if (this.map.tick) this.map.tick(this.time);
     for (const r of this.map.padRings) { r.position.y = (r.userData.baseY || 0.3) + (this.time * 0.8 % 1) * 1.2; r.material.opacity = 0.6 * (1 - (this.time * 0.8 % 1)); }
     this._updateFlagMeshes(dt);
@@ -1668,7 +1711,7 @@ export class Game {
       this.scoped = !!Wc.scope && v.ads > 0.85;
       const adsMul = Wc.scope ? (this.scoped ? Wc.adsFov : 1 + (0.8 - 1) * v.ads) : 1 + (Wc.adsFov - 1) * v.ads;
       cam.fov = (baseFov + v.fovKick * (1 - v.ads)) * adsMul;
-      if (this.tp.on) this.tp.place(cam, v, Wc, dt);
+      if (this.tp.blend > 0) this.tp.place(cam, v, Wc, dt);
       this.vm.update(dt, { ads: v.ads > 0.5, speed: sp, onGround: L.ms.onGround, mouseDX: mdx, mouseDY: mdy, sliding: L.ms.sliding, vy: L.ms.vel[1] });
       this.deathCam = null;
     } else if (this.plant && this._spectate(dt)) {
@@ -1699,7 +1742,7 @@ export class Game {
     setListener(cam.position.x, cam.position.y, cam.position.z, v.yaw);
     this.sun.position.set(cam.position.x + 28, 44, cam.position.z + 22);
     // shadows refresh every other frame unless quality is high: half the cost, and not something you can see
-    const sm = this.renderer.shadowMap; sm.autoUpdate = this.settings.quality === 'high'; if (!sm.autoUpdate && (this._shTick = !this._shTick)) sm.needsUpdate = true;
+    const sm = this.renderer.shadowMap, every = DEVICE.p.shadowEvery[this.settings.quality || 'medium'] || 2; sm.autoUpdate = every === 1; if (!sm.autoUpdate && (this._shTick = ((this._shTick || 0) + 1) % every) === 0) sm.needsUpdate = true;
     this.sun.target.position.set(cam.position.x, 0, cam.position.z);
     this.sky.position.copy(cam.position);
   }
@@ -1790,6 +1833,7 @@ export class Game {
         const sp = this.plant.spec && this.players.get(this.plant.spec);
         h.death(this.plant.joinedLate ? null : (k ? k.name : ''), k ? k.color : '#fff', sp ? `Spectating ${sp.name} · click to switch` : 'Out until next round');
         if (this.plant.joinedLate) h.center('NEXT ROUND');
+      } else if (this.royale && L.respawnAt === Infinity) { h.death(k && k !== L ? k.name : '', k ? k.color : '#fff', `Eliminated · #${L.place || '?'}. Watching until the round ends`);
       } else h.death(k ? k.name : '', k ? k.color : '#fff', L.respawnAt - this.time);
     } else h.death(null);
     if (this.match.phase === 'warmup') h.center(Math.ceil(this.match.t) > 0 ? String(Math.ceil(this.match.t)) : '');
@@ -1824,10 +1868,13 @@ export class Game {
     r.autoClear = false;
     r.clear();
     r.render(this.scene, this.camera);
-    if (this.local.alive && !this.scoped && !this.tp.on) { r.clearDepth(); r.render(this.vm.scene, this.vm.camera); }
+    const dip = this.tp.dip;   // switching views: the gun drops out of sight (or rises back) while the camera moves
+    if (this.local.alive && !this.scoped && dip < 1) { const c = this.vm.camera; c.position.y = dip * 0.16; c.rotation.x = dip * 0.55; r.clearDepth(); r.render(this.vm.scene, c); }
   }
 
   dispose() {
+    this.vm.dead = true;
+    if (this.royale) this.royale.dispose();
     if (this.minimap) this.minimap.toggle(false);
     if (this.net) this.net.leave();
     this.toys.dispose();

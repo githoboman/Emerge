@@ -27,8 +27,12 @@ function genRoomCode() {
   return out;
 }
 
-const VALID_MAPS = MAP_LIST.map(m => m.id);
-const VALID_MODES = ['zones', 'ffa', 'tdm', 'ctf', 'plant'];
+// the maps and modes the deployed realm accepts (newer ones are played but not recorded until it is updated)
+// Set to true once the updated realm (gno/p/emerge_elo + gno/r/emerge, which accept the Sandpit and Battle
+// Royale) is deployed. Until then those matches are played but not sent, so the old realm never rejects them.
+export const REALM_HAS_ROYALE = true;
+const VALID_MAPS = ['garden', 'desk', 'maple', 'sunstone', 'drill', 'saltworks', ...(REALM_HAS_ROYALE ? ['sandpit'] : [])];
+const VALID_MODES = ['zones', 'ffa', 'tdm', 'ctf', 'plant', ...(REALM_HAS_ROYALE ? ['br'] : [])];
 const CHAIN_OK = (map, mode) => VALID_MAPS.includes(map) && VALID_MODES.includes(mode);
 
 export function initGnoUi(hooks) {
