@@ -203,6 +203,7 @@ export function createGnoMobileClient({
   let currentChainId = chainId;
   let currentRealmPath = realmPath;
   let currentRpcs = [...rpcEndpoints];
+  let currentGasFeeUgnot = defaultGasFeeUgnot;
   let activeRpcIdx = 0;
 
   const state = {
@@ -217,9 +218,10 @@ export function createGnoMobileClient({
   function lsGet(k) { try { return typeof localStorage !== 'undefined' ? (localStorage.getItem(k) || '') : ''; } catch { return ''; } }
   function lsSet(k, v) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(k, v); } catch { } }
 
-  function setNetwork({ chainId: nextChainId, realmPath: nextRealmPath, rpcEndpoints: nextRpcs }) {
+  function setNetwork({ chainId: nextChainId, realmPath: nextRealmPath, rpcEndpoints: nextRpcs, gasFeeUgnot: nextGasFee }) {
     if (nextChainId) currentChainId = nextChainId;
     if (nextRealmPath) currentRealmPath = nextRealmPath;
+    if (typeof nextGasFee === 'number' && nextGasFee > 0) currentGasFeeUgnot = nextGasFee;
     if (Array.isArray(nextRpcs) && nextRpcs.length) {
       currentRpcs = [...nextRpcs];
       activeRpcIdx = 0;
@@ -367,7 +369,7 @@ export function createGnoMobileClient({
     const strArgs = args.map(a => String(a));
     const sendAmt = sendUgnot > 0 ? Math.round(sendUgnot) : 0;
     const sendStr = sendAmt > 0 ? `${sendAmt}ugnot` : '';
-    const gasFeeAmount = defaultGasFeeUgnot;
+    const gasFeeAmount = currentGasFeeUgnot;
 
     if (state.type === 'adena') {
       if (typeof window === 'undefined' || !window.adena) throw new Error('Adena extension unavailable');

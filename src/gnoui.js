@@ -3,7 +3,8 @@
 // Deterministic Daily Arena Bounties, filtered ELO leaderboards (all 6 maps & 5 modes),
 // GRC721 ($EMTROPHY) achievement skins, escrowed GNOT wager rooms, and auto match sync.
 import {
-  GNOWEB_URL, TROPHY_SKINS, connectAdena, connectGuestWallet, disconnectWallet, autoReconnectWallet,
+  TROPHY_SKINS, getActiveNetwork, switchNetwork, probeMainnetLive,
+  connectAdena, connectGuestWallet, disconnectWallet, autoReconnectWallet,
   getWalletState, getGuestMnemonic, onWalletChange, refreshWalletStatus, formatGnot, shortAddr,
   fetchOverview, fetchLeaderboard, fetchProfile, resolveCallsignOnChain,
   saveProfileOnChain, createClanOnChain, joinClanOnChain, leaveClanOnChain,
@@ -122,6 +123,10 @@ export function initGnoUi(hooks) {
   function paintWallet() {
     const w = getWalletState();
     const p = w.profile;
+    const net = getActiveNetwork();
+    if ($('gno-net') && $('gno-net').value !== net.chainId) $('gno-net').value = net.chainId;
+    if ($('gw-faucet')) $('gw-faucet').hidden = !net.faucetUrl;
+    if ($('lb-web')) $('lb-web').href = net.gnowebUrl;
     const verBadge = $('pilot-verified');
     if (verBadge) verBadge.hidden = !(p && p.exists && p.verified);
 
@@ -161,7 +166,8 @@ export function initGnoUi(hooks) {
   async function loadBoards(force = false) {
     if (!force && Date.now() - lastLoaded < 12000) return;
     lastLoaded = Date.now();
-    $('lb-web').href = GNOWEB_URL;
+    const net = getActiveNetwork();
+    $('lb-web').href = net.gnowebUrl;
     const filter = $('lb-filter') ? $('lb-filter').value : '';
     try {
       const [ov, filteredLb] = await Promise.all([
@@ -173,7 +179,7 @@ export function initGnoUi(hooks) {
       paintBounty();
 
       if ($('gno-overview')) {
-        $('gno-overview').innerHTML = `<span><b>${ov.players}</b> Players</span><span><b>${ov.clans_count ?? 0}</b> Clans</span><span><b>${ov.matches}</b> Matches</span><span><b>${ov.trophies}</b> Trophies</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> Wagered</span>`;
+        $('gno-overview').innerHTML = `<span><b>${esc(net.chainId)}</b></span><span><b>${ov.players}</b> Players</span><span><b>${ov.clans_count ?? 0}</b> Clans</span><span><b>${ov.matches}</b> Matches</span><span><b>${ov.trophies}</b> Trophies</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> Wagered</span>`;
       }
 
       if ($('clans-body')) {
@@ -234,11 +240,22 @@ export function initGnoUi(hooks) {
   });
   $('gw-adena').onclick = (e) => busy(e.currentTarget, async () => { await connectAdena(); await adoptProfile(); msg('Adena connected ✓'); loadBoards(true); });
   $('gw-off').onclick = () => { disconnectWallet(); msg('Wallet disconnected (offline/P2P play still works).'); };
-  $('gw-refresh').onclick = (e) => busy(e.currentTarget, async () => { await refreshWalletStatus(); await adoptProfile(); await loadBoards(true); msg('Synced live onyx-1 state ✓'); });
+  $('gw-refresh').onclick = (e) => busy(e.currentTarget, async () => { await refreshWalletStatus(); await adoptProfile(); await loadBoards(true); msg(`Synced live ${getActiveNetwork().chainId} state ✓`); });
   $('gw-copy').onclick = async () => {
     const a = getWalletState().address; if (!a) return msg('Activate Guest Wallet or Adena first.', true);
-    try { await navigator.clipboard.writeText(a); msg(`Copied ${a} — paste into faucet.gno.land (onyx-1).`); } catch { msg(a); }
+    const net = getActiveNetwork();
+    try { await navigator.clipboard.writeText(a); msg(`Copied ${a} (${net.chainId}).`); } catch { msg(a); }
   };
+  if ($('gno-net')) {
+    $('gno-net').onchange = (e) => busy(e.currentTarget, async () => {
+      const key = e.target.value;
+      store.set('gnoNetwork', key);
+      await switchNetwork(key);
+      await adoptProfile();
+      await loadBoards(true);
+      msg(`Switched to ${getActiveNetwork().label} ✓`);
+    });
+  }
 
   if ($('gw-seed-btn')) {
     $('gw-seed-btn').onclick = () => { $('gw-seed-box').hidden = !$('gw-seed-box').hidden; };
@@ -303,7 +320,7 @@ export function initGnoUi(hooks) {
     const callsign = ($('gp-callsign').value || (hooks.getCallsign && hooks.getCallsign()) || '').trim();
     if (!callsign) throw new Error('Enter a 2–16 character callsign.');
     $('gp-callsign').value = callsign;
-    msg('Broadcasting SetProfile transaction to onyx-1…');
+    msg(`Broadcasting SetProfile transaction to ${getActiveNetwork().chainId}…`);
     await saveProfileOnChain({ callsign, color: pickColor, primary: $('gp-primary').value, secondary: $('gp-secondary').value });
     await refreshWalletStatus();
     await adoptProfile();
@@ -395,7 +412,7 @@ export function initGnoUi(hooks) {
     }
     busy(b, async () => {
       const id = +b.dataset.id;
-      msg('Broadcasting wager transaction to onyx-1…');
+      msg(`Broadcasting wager transaction to ${getActiveNetwork().chainId}…`);
       if (b.dataset.wg === 'join') {
         await joinWagerRoomOnChain({ wagerId: id, stakeUgnot: +b.dataset.stake });
         if (b.dataset.room && hooks.setRoom) hooks.setRoom(b.dataset.room);
@@ -425,11 +442,19 @@ export function initGnoUi(hooks) {
 
   paintWallet();
   loadBoards(false);
-  autoReconnectWallet().then(async () => {
+  (async () => {
+    const savedNet = store.get('gnoNetwork', 'auto');
+    if (savedNet === 'gnoland-1') {
+      await switchNetwork('gnoland-1').catch(() => { });
+    } else if (savedNet === 'auto') {
+      const live = await probeMainnetLive();
+      if (live) await switchNetwork('gnoland-1').catch(() => { });
+    }
+    await autoReconnectWallet();
     if (getWalletState().connected) await adoptProfile();
     paintWallet();
     loadBoards(true);
-  }).catch(() => { });
+  })().catch(() => { });
 
   // ---- called by the game when a round/match ends
   return {
@@ -441,15 +466,16 @@ export function initGnoUi(hooks) {
       if (!w.connected) {
         try { w = await connectGuestWallet(); } catch { return; }
       }
-      // If Guest Wallet is unfunded (< 2.6 GNOT), queue cleanly instead of throwing an error mid-game!
-      if (w.type === 'guest' && w.balanceUgnot < 2_600_000) {
+      const net = getActiveNetwork();
+      const minNeeded = (net.gasFeeUgnot || 200_000) + 1_600_000;
+      if (w.type === 'guest' && w.balanceUgnot < minNeeded) {
         const q = getQueue();
         q.push(res);
         setQueue(q);
         say('Match saved to Gno.land queue (fund Guest Wallet to sync on-chain)', '#2a6fdb');
         return;
       }
-      say('Recording match on Gno.land (onyx-1)…', '#2a6fdb');
+      say(`Recording match on Gno.land (${net.chainId})…`, '#2a6fdb');
       try {
         const out = await recordMatchOnChain(res);
         let bountyMsg = '';

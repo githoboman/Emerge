@@ -2,7 +2,8 @@
 
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
-- **Live Gno.land Realm (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
+- **Live Gno.land Mainnet (`gnoland-1`):** https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
+- **Live Gno.land Testnet (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
 - **Download Android App:** **[emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
@@ -215,14 +216,18 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 - **Game pace:** the world runs at 90% of real time (`GAME_PACE` in `src/config.js`), which keeps every move the same shape, just a little calmer.
 - **Guns** for you and every other player are built in quiet moments after a match loads, so buying or picking up a new gun doesn't stall the game.
 
-## Gno.land Integration (`onyx-1` Testnet + Mainnet-Ready)
+## Gno.land Integration (`gnoland-1` Mainnet + `onyx-1` Testnet)
 
-Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs, and escrowed GNOT wager rooms on Gno.land (`onyx-1`), while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet. All 7 maps (including **The Sandpit**) and all 6 modes (including **Battle Royale**) are live on `v3` and recorded on-chain (`REALM_HAS_ROYALE = true`).
+Emerge integrates on-chain progression, clans, daily arena bounties, trophy NFTs, and escrowed GNOT wager rooms on Gno.land, while keeping **Solo vs Bots** and **Online P2P** rooms 100% playable without a wallet. All 7 maps (including **The Sandpit**) and all 6 modes (including **Battle Royale**) are recorded on-chain (`REALM_HAS_ROYALE = true`). The client automatically promotes from `onyx-1` to `gnoland-1` mainnet as soon as GPAS enables the mainnet realm, and includes a manual network selector in the **Gno.land → Wallet** sub-tab.
 
-- **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**: `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge_elo` (v3 deployed on `onyx-1` at height `1930787`; v2 at `1905247`; v1 at `1788550`) — deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **7 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`, `sandpit`) and **6 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`, `br`/Battle Royale), verified with `gno test`.
-- **Emerge Realm (`gno/r/emerge`)**: `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge` (v3 deployed on `onyx-1` at height `1930789`; v2 at `1905254`; v1 at `1788553`)
-  - **Live gnoweb**: https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
-  - **RPC Endpoint**: `https://rpc.onyx.testnets.gno.land` (fallback: `https://gno.rpc.testnet.cumulo.me`, `chain-id: onyx-1`)
+- **Pure Gno ELO & Validation Package (`gno/p/emerge_elo`)**:
+  - **Mainnet (`gnoland-1`):** `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge_elo` (deployed at height `2356259`, TX `UK8Ac5AtxFUyAhovl5NgMUN0k5V5sw6cDESQ8vRd7t0=`)
+  - **Testnet (`onyx-1`):** `gno.land/p/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge_elo` (height `1930787`; v2 at `1905247`; v1 at `1788550`)
+  - Deterministic integer ELO/MMR rating calculation, rank tiers, and match/profile/clan tag validation across all **7 maps** (`garden`, `desk`, `maple`, `sunstone`, `saltworks`, `drill`, `sandpit`) and **6 modes** (`zones`/Takeover, `ffa`, `tdm`, `ctf`, `plant`, `br`/Battle Royale), verified with `gno test`.
+- **Emerge Realm (`gno/r/emerge`)**:
+  - **Mainnet (`gnoland-1`):** `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge` (deployed at height `2356264`, TX `+X9d9Q3moZU/dKyPv4Faxyw4qq2H27UOMdKeIe5+k9I=`) — Live gnoweb: https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
+  - **Testnet (`onyx-1`):** `gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge` (height `1930789`) — Live gnoweb: https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
+  - **RPC Endpoints**: `https://rpc.gno.land` (`gnoland-1`) · `https://rpc.onyx.testnets.gno.land` (`onyx-1`)
   - **Match History & Global Leaderboards**: submits match stats (`RecordMatch`) at match end and renders live `gnoweb` markdown views (`/`, `?clans`, `?bounty`, `?map/<id>`, `?mode/<id>`, `?player/<addr>`, `?matches`, `?trophies`, `?wagers`).
   - **On-Chain Clans & Squad Leaderboard (`[TAG]`)**: players create or join 2–5 character clans (`CreateClan`, `JoinClan`, `LeaveClan`) whose members' combined ELO ranks on `GetClansJSON()` and `?clans`.
   - **Deterministic Daily Arena Bounties**: 7 rotating daily objectives (e.g. *Takeover Control*, *Garden Raider*, *Clan & Online Rep*) automatically evaluated inside `RecordMatch` for bonus ELO and an on-chain consecutive daily streak (`GetDailyBountyJSON`).

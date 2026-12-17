@@ -2,6 +2,11 @@ node_modules/
 test/shots/
 www/
 assets/
+video/
+*.mp4
+*.mov
+*.webm
+release/emerge-v2.2.0.apk
 *.jks
 *.keystore
 android/keystore.properties

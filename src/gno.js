@@ -22,6 +22,7 @@ export const NETWORKS = {
     realmPath: `gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
     gnowebUrl: `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
     faucetUrl: 'https://faucet.gno.land',
+    gasFeeUgnot: 1_000_000,
     rpcEndpoints: [
       'https://rpc.onyx.testnets.gno.land',
       'https://gno.rpc.testnet.cumulo.me',
@@ -33,7 +34,8 @@ export const NETWORKS = {
     eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/emerge_elo`,
     realmPath: `gno.land/r/${DEPLOYER_ADDR}/emerge`,
     gnowebUrl: `https://gno.land/r/${DEPLOYER_ADDR}/emerge`,
-    faucetUrl: 'https://faucet.gno.land',
+    faucetUrl: '',
+    gasFeeUgnot: 200_000,
     rpcEndpoints: [
       'https://rpc.gno.land',
     ],
@@ -91,6 +93,7 @@ export async function switchNetwork(networkKey) {
     chainId: net.chainId,
     realmPath: net.realmPath,
     rpcEndpoints: net.rpcEndpoints,
+    gasFeeUgnot: net.gasFeeUgnot,
   });
   profileState = null;
   notify();
@@ -193,6 +196,26 @@ export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 20_0
   const res = await client.callRealm(func, args, sendUgnot, gasWanted);
   await refreshWalletStatus();
   return res;
+}
+
+export async function probeMainnetLive() {
+  const net = NETWORKS['gnoland-1'];
+  try {
+    const raw = `${net.realmPath}.ClanCount()`;
+    const b64 = btoa(raw);
+    const res = await fetch(net.rpcEndpoints[0], {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: 'vm/qeval', data: b64 } }),
+      signal: AbortSignal.timeout(4500),
+    });
+    if (!res.ok) return false;
+    const json = await res.json();
+    const base = json?.result?.response?.ResponseBase || json?.result?.response || {};
+    return !base.Error && !!base.Data;
+  } catch {
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ High-Level Emerge Realm Read/Write API

@@ -107,7 +107,13 @@
 
       <div class="gno-pane on" id="gsub-wallet">
         <div class="gno-box">
-          <div class="lbl">Auto Guest Wallet · No extension required on mobile APK</div>
+          <div class="gno-pane-head">
+            <span class="lbl">Auto Guest Wallet · No extension required on mobile APK</span>
+            <select id="gno-net" style="width:auto;min-width:170px;padding:6px 10px;font-size:12.5px">
+              <option value="onyx-1">Onyx Testnet (v3)</option>
+              <option value="gnoland-1">Gno.land Mainnet (gnoland-1)</option>
+            </select>
+          </div>
           <div id="gw-status" class="mono gno-statbox">Initializing local player wallet…</div>
           <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">Guest Wallet</button><button type="button" class="btn sm" id="gw-adena">Adena</button><button type="button" class="btn sm ghost" id="gw-off">Disconnect</button></div>
           <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">Copy address</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">Faucet ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">Refresh</button><button type="button" class="btn sm ghost" id="gw-seed-btn">Seed phrase</button></div>
