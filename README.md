@@ -269,7 +269,3 @@ await gno.connectGuestWallet();
 const overview = JSON.parse(await gno.qevalString('GetOverviewJSON("")'));
 const tx = await gno.callRealm('RecordScore', ['1500']);
 ```
-
-## Credits
-
-Built by Abdullah Saeed with [Claude](https://claude.ai) (Anthropic) as an AI pair programmer. Commits written together carry a `Co-Authored-By: Claude` trailer. The online robustness work (seniority-based host election, multi-network signalling and the MQTT relay fallback) is my own.
