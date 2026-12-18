@@ -6,7 +6,8 @@ video/
 *.mp4
 *.mov
 *.webm
-release/emerge-v2.2.0.apk
+release/*.apk
+!release/emerge-v2.3.0.apk
 *.jks
 *.keystore
 android/keystore.properties

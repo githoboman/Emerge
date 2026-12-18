@@ -5,7 +5,7 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 - **Play in Browser:** https://playemerge.xyz
 - **Live Gno.land Mainnet (`gnoland-1`):** https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
 - **Live Gno.land Testnet (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
-- **Download Android App:** **[emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** (signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** (direct download · 4.0 MB signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
@@ -158,11 +158,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** (3.4 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** (4.0 MB, signed release APK — click to download automatically)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
