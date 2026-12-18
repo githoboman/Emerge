@@ -31,6 +31,21 @@ export function makeNameTag(text, color) {
   return s;
 }
 
+// Side markers over heads: a red arrow on every enemy (hidden behind walls), a small blue one on teammates
+// (seen through walls, so you always know where your team is). Fixed size on screen, so far enemies still read.
+const MARK_TEX = {};
+function markTex(kind) {
+  if (MARK_TEX[kind]) return MARK_TEX[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const col = kind === 'foe' ? '#ff2d45' : '#3aa0ff';
+  g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(10,10,20,0.85)'; g.fillStyle = col;
+  g.beginPath();
+  if (kind === 'foe') { g.moveTo(8, 12); g.lineTo(56, 12); g.lineTo(32, 54); } else { g.arc(32, 32, 16, 0, Math.PI * 2); }
+  g.closePath(); g.stroke(); g.fill();
+  if (kind === 'foe') { g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.moveTo(17, 17); g.lineTo(47, 17); g.lineTo(32, 26); g.closePath(); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (MARK_TEX[kind] = t);
+}
+
 // where each weapon sits and where the hands go (weapon space, before scaling)
 const GUN = 0.84;
 const HOLD = {
@@ -107,6 +122,15 @@ export class Avatar {
     this.dead = false; this.deathT = 0; this.weapon = 'rifle';
   }
 
+  // 'foe', 'mate' or null; called every frame by the game, cheap when nothing changes
+  setSide(kind) {
+    if (kind === this._side) return; this._side = kind;
+    if (!kind) { if (this.mark) this.mark.visible = false; return; }
+    if (!this.mark) { this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, sizeAttenuation: false })); this.mark.renderOrder = 6; this.root.add(this.mark); }
+    const m = this.mark.material; m.map = markTex(kind); m.depthTest = kind === 'foe'; m.depthWrite = false; m.needsUpdate = true;
+    const s = kind === 'foe' ? 0.032 : 0.022; this.mark.scale.set(s, s, 1); this.mark.visible = !this.dead;
+  }
+
   setName(name, color) {
     this.root.remove(this.tag);
     this.tag.material.map.dispose(); this.tag.material.dispose();
@@ -148,11 +172,11 @@ export class Avatar {
       // limbs let go: knees fold, arms fly out
       LL.th.rotation.x = lerp(LL.th.rotation.x, 0.7, j); LL.kn.rotation.x = lerp(LL.kn.rotation.x, -1.2, j); LR.th.rotation.x = lerp(LR.th.rotation.x, -0.25, j); LR.kn.rotation.x = lerp(LR.kn.rotation.x, -0.6, j);
       [AL, AR].forEach((A, i) => { const s = i ? 1 : -1; Q1.setFromEuler(E1.set(-this.fallDir * 1.1, 0, s * 1.5)); A.sh.quaternion.slerp(Q1, j); A.el.rotation.x = lerp(A.el.rotation.x, 0.5, j); });
-      this.tag.visible = false;
+      this.tag.visible = false; if (this.mark) this.mark.visible = false;
       this.root.visible = this.deathT < 1.6;
       return;
     }
-    if (this.dead) { this.dead = false; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; this.hipYaw = st.yaw; }
+    if (this.dead) { this.dead = false; this.body.rotation.set(0, 0, 0); this.body.position.y = 0; this.tag.visible = true; if (this.mark) this.mark.visible = !!this._side; this.hipYaw = st.yaw; }
     this.root.visible = true;
     this.root.position.set(st.pos[0], st.pos[1], st.pos[2]);
     this.root.rotation.y = st.yaw;
@@ -253,6 +277,7 @@ export class Avatar {
       w.rotation.z = k === 'owl' ? lerp(w.rotation.z, s * (air ? 1.1 + Math.sin(t * 22) * 0.5 : 0.04 * mid * run), e) : k === 'shell' ? lerp(w.rotation.z, s * (air ? 0.75 : 0), e) : 0;
     }
     this.tag.position.y = 2.35 - (0.9 - hipY);
+    if (this.mark) this.mark.position.y = this.tag.position.y + 0.42 + (this._side === 'foe' ? Math.sin(this.t * 5 || 0) * 0.04 : 0);
   }
 
   muzzleWorld(out = new THREE.Vector3()) {
@@ -262,7 +287,7 @@ export class Avatar {
 
   dispose(scene) {
     scene.remove(this.root);
-    this.tag.material.map.dispose(); this.tag.material.dispose();
+    this.tag.material.map.dispose(); this.tag.material.dispose(); if (this.mark) this.mark.material.dispose();
     this.root.traverse(o => { if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose(); });
   }
 }

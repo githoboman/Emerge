@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer-core';
 const b = await puppeteer.launch({executablePath: process.env.CHROME || '/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const p = await b.newPage();
 p.on('pageerror', e => console.log('pageerror', e.message));
-await p.goto('http://localhost:8123/index.html?test', {waitUntil:'load'});
+await p.goto('http://localhost:8123/index.html?test&stretch=1', {waitUntil:'load'});
 await p.evaluate(() => window.__start('offline'));
 const r = await p.evaluate(() => {
   const g = window.__hoptown.game; g.setBotCount(0);

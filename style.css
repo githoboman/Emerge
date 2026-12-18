@@ -546,6 +546,15 @@ a:hover { color: var(--accent-strong); }
 #scope .m1, #scope .m2, #scope .m3 { left: -9px; width: 18px; height: 2px; }
 #scope .m1 { top: 44px; } #scope .m2 { top: 88px; } #scope .m3 { top: 132px; width: 28px; left: -14px; }
 #scope.cycling .dot { opacity: 0.35; }
+/* enemy under the crosshair / scope: it turns hot (head: brighter, bigger dot) */
+#crosshair i { transition: background .08s, transform .08s; }
+#crosshair.hot i { background: #ff3b4e; box-shadow: 0 0 6px rgba(255,59,78,.8); }
+#crosshair.hot .c { transform: scale(1.5); }
+#crosshair.hothead .c { transform: scale(2.1); background: #fff; box-shadow: 0 0 10px #ff3b4e; }
+#scope .dot { transition: transform .08s; }
+#scope.hot .dot { transform: scale(1.7); }
+#scope.hothead .dot { transform: scale(2.4); background: #fff !important; }
+#scope.hot .reticle i:not(.dot) { background: #b3001b; }
 
 /* ---------- loadout picker (menu) ---------- */
 .lo-field { position: relative; }

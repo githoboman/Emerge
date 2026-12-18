@@ -710,8 +710,14 @@ document.addEventListener('keydown', (e) => {
   game.input.lastInput = performance.now();
   if (!e.repeat) game.input.pressed.add(code);
   game.input.keys.add(code);
+  if (code === 'KbFire') { if (!e.repeat) game.input.clickL = true; game.input.mouseL = true; }
+  if (code === 'KbAim') game.input.mouseR = true;
 });
-document.addEventListener('keyup', (e) => { if (!game) return; const code = keyMap.get(e.code); if (code) game.input.keys.delete(code); });
+document.addEventListener('keyup', (e) => {
+  if (!game) return; const code = keyMap.get(e.code); if (!code) return; game.input.keys.delete(code);
+  if (code === 'KbFire') game.input.mouseL = false;
+  if (code === 'KbAim') game.input.mouseR = false;
+});
 // safety net: Ctrl+W etc. during a match asks before leaving
 window.addEventListener('beforeunload', (e) => { if (game && !game.forceInput) { e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('blur', () => { if (game) { touchCtrl.reset(true); game.input.keys.clear(); game.input.mouseL = false; } });

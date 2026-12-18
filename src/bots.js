@@ -1,7 +1,7 @@
 // Bot AI: waypoint navigation (A*), target acquisition, aim with reaction time and error,
 // strafing, jumping, sliding and the occasional grenade.
 import { stepMovement, emptyInput } from './movement.js';
-import { WEAPONS } from './config.js';
+import { WEAPONS, CHAR_SCALE } from './config.js';
 import { other } from './modes.js';
 
 export const BOT_NAMES = ['Sprocket', 'Rivet', 'Nova', 'Bolt', 'Pixel', 'Ziggy', 'Comet', 'Gizmo', 'Blitz', 'Orbit', 'Turbo', 'Echo', 'Pickle', 'Waffle', 'Mochi', 'Biscuit', 'Noodle', 'Pesto', 'Tango', 'Fig'];
@@ -11,8 +11,9 @@ const DIFF = {
   // react: seconds before first shot · err: initial aim error · turn: rad/s · cone: fire when within
   // head: chance to aim for the head · spread: multiplier on weapon spread · pause: gaps between bursts
   // aggro: how readily they close in and chase · cap: how many may shoot at the same human at once
-  easy:      { aggro: 0.2, cap: 1, snipe: 0.03, react: 0.85, err: 0.16, turn: 2.4, cone: 0.06, head: 0.05, view: 38, strafe: 0.45, nade: 0.03, spread: 3.2, burst: 0.35, pause: 0.7, decay: 1.2 },
-  medium:    { aggro: 0.5, cap: 2, snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.12, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6 },
+  // pace: how fast they run (a share of full speed; only their stick, never the movement rules)
+  easy:      { aggro: 0.08, cap: 1, snipe: 0.04, react: 1.15, err: 0.21, turn: 1.7, cone: 0.06, head: 0.02, view: 32, strafe: 0.3, nade: 0.01, spread: 3.6, burst: 0.25, pause: 1.05, decay: 0.9, pace: 0.74 },
+  medium:    { aggro: 0.5, cap: 2, snipe: 0.018, react: 0.55, err: 0.1, turn: 3.6, cone: 0.05, head: 0.12, view: 52, strafe: 0.7, nade: 0.07, spread: 2.2, burst: 0.5, pause: 0.45, decay: 1.6, pace: 0.9 },
   hard:      { aggro: 0.75, cap: 3, snipe: 0.01, react: 0.34, err: 0.06, turn: 5.5, cone: 0.04, head: 0.28, view: 68, strafe: 0.9, nade: 0.12, spread: 1.5, burst: 0.8, pause: 0.25, decay: 2.2 },
   legendary: { aggro: 0.95, cap: 5, snipe: 0.005, react: 0.2, err: 0.035, turn: 9, cone: 0.035, head: 0.5, view: 85, strafe: 1, nade: 0.2, spread: 1.0, burst: 1.5, pause: 0.12, decay: 3 },
 };
@@ -299,7 +300,7 @@ export class Bot {
     if (T) {
       p.botAim = g.time + 0.8;
       const eye = g.eyeOf(p), tp = g.posOf(T);
-      const th = g.crouchOf(T) ? 1.15 : 1.8;
+      const th = (g.crouchOf(T) ? 1.15 : 1.8) * CHAR_SCALE;
       const aimY = tp[1] + (this.headAim ? th - 0.2 : th * 0.62);
       const dx = tp[0] - eye[0], dy = aimY - eye[1], dz = tp[2] - eye[2];
       const dh = Math.hypot(dx, dz);
@@ -392,7 +393,7 @@ export class Bot {
     if (this.crouchHold > 0) { this.crouchHold -= dt; inp.crouch = true; }
 
     // convert move intent (in moveYaw frame) to the movement yaw
-    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right;
+    inp.yaw = moveYaw; inp.fwd = fwd; inp.right = right; inp.speedMul = this.d.pace || 1;
     // a bot with a jetpack hops over cover in short bursts when there is open sky above a fight
     if (p.jet > 0 && !frozen) {
       this.jetT = (this.jetT || 0) - dt;

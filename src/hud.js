@@ -91,6 +91,7 @@ export class Hud {
       <li>${kb('primary')} primary · ${kb('sidearm')} sidearm · ${kb('knife')} knife · ${kb('aim')} aim / scope · ${kb('reload')} reload</li>
       <li>${kb('use')} next to a post = <b>zipline</b> · red mushrooms and tape rolls <b>bounce</b> you · puffballs and crackers <b>explode</b> when shot</li>
       <li>${kb('buy')} loadout / buy menu · ${kb('use')} inspect, plant, defuse · ${kb('drop')} drop the charge</li>
+      <li>No mouse? ${kb('turnleft')}${kb('turnright')}${kb('lookup')}${kb('lookdown')} look around · ${kb('turn180')} quick turn · ${kb('firekey')} fire · ${kb('aimkey')} aim</li>
       <li>${kb('view')} first / third person · ${kb('scores')} scores · ${kb('map')} big map · rebind keys in the menu's Controls tab</li>
     </ul>`;
   }
@@ -184,6 +185,13 @@ export class Hud {
     this._set('crosshair', '--gap', gap + 'px');
     this._set('crosshair', 'opacity', visible ? '1' : '0');
     this._cls(this.cross, 'knife', !!knife);
+  }
+
+  // crosshair (and sniper scope) light up while an enemy is under them: 1 body, 2 head
+  setTarget(k) {
+    if (k === this._tgt) return; this._tgt = k;
+    this._cls(this.cross, 'hot', k > 0); this._cls(this.cross, 'hothead', k === 2);
+    const s = this._scopeEl || (this._scopeEl = document.getElementById('scope')); if (s) { s.classList.toggle('hot', k > 0); s.classList.toggle('hothead', k === 2); }
   }
 
   hitmarker(head, kill) {

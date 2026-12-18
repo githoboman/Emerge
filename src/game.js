@@ -1,6 +1,6 @@
 // Core game: players, combat, projectiles, match flow, networking glue and rendering.
 import * as THREE from 'three';
-import { SIM_DT, GAME_PACE, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
+import { SIM_DT, GAME_PACE, CHAR_SCALE, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
 import { buildMap, PLANT_MAPS, ZONE_MAPS } from './maps/index.js';
 import { Interactions, PICKUPS, AMP, JET, puffDefs } from './interact.js';
@@ -107,7 +107,7 @@ export class Game {
   _newAvatar(p) {
     const vis = p.avatar ? p.avatar.root.visible : false;
     if (p.avatar) p.avatar.dispose(this.scene);
-    p.avatar = new Avatar(this.displayColor(p), p.name, p.char);
+    p.avatar = new Avatar(this.displayColor(p), p.name, p.char); p.avatar.root.scale.setScalar(CHAR_SCALE);
     p.avatar.root.visible = vis; this.scene.add(p.avatar.root);
   }
   // how intense things are right now, for the music
@@ -679,12 +679,12 @@ export class Game {
 
   hitboxes(o) {
     const pos = this.posOf(o), c = this.crouchOf(o);
-    const h = c ? PLAYER.crouchHeight : PLAYER.height;
-    const r = PLAYER.radius;
-    const headH = 0.46;
+    // the drawn character is CHAR_SCALE bigger than the movement box, so the shot boxes are too
+    const S = CHAR_SCALE, h = (c ? PLAYER.crouchHeight : PLAYER.height) * S;
+    const r = PLAYER.radius * S, headH = 0.46 * S, hr = 0.24 * S;
     return {
       body: [[pos[0] - r, pos[1], pos[2] - r], [pos[0] + r, pos[1] + h - headH, pos[2] + r]],
-      head: [[pos[0] - 0.24, pos[1] + h - headH, pos[2] - 0.24], [pos[0] + 0.24, pos[1] + h + 0.02, pos[2] + 0.24]],
+      head: [[pos[0] - hr, pos[1] + h - headH, pos[2] - hr], [pos[0] + hr, pos[1] + h + 0.02, pos[2] + hr]],
     };
   }
 
@@ -1409,9 +1409,9 @@ export class Game {
     let best = null, bd = 1;
     for (const o of this.players.values()) {
       if (o === L || !o.alive || o.afk || !this.isEnemy(L, o)) continue;
-      const q = this.posOf(o), h = this.crouchOf(o) ? 0.75 : 1.15, x = q[0] - c.x, y = q[1] + h - c.y, z = q[2] - c.z, flat = Math.hypot(x, z), d = Math.hypot(flat, y); if (d > 60 || d < 1.5) continue;
+      const q = this.posOf(o), h = (this.crouchOf(o) ? 0.75 : 1.15) * CHAR_SCALE, x = q[0] - c.x, y = q[1] + h - c.y, z = q[2] - c.z, flat = Math.hypot(x, z), d = Math.hypot(flat, y); if (d > 60 || d < 1.5) continue;
       let dy = Math.atan2(-x, -z) - this.view.yaw - this.view.recoilYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const dp = Math.atan2(y, flat) - this.view.pitch - this.view.recoil;
-      const r = 0.05 + 1.1 / d, k = Math.hypot(dy, dp) / r;      // the helped area is about a body wide either side
+      const r = 0.06 + 1.4 / d, k = Math.hypot(dy, dp) / r;      // the helped area is about a body wide either side (bigger characters)
       if (k < bd && this.world.lineOfSight([c.x, c.y, c.z], [q[0], q[1] + h, q[2]])) { bd = k; best = { id: o.id, dy, dp, yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, flat) }; }
     }
     const was = this.aid; this.aid = best; if (!best) return;
@@ -1422,8 +1422,36 @@ export class Game {
       let my = best.yaw - was.yaw; my = Math.atan2(Math.sin(my), Math.cos(my)); const cap = dt * 1.2;
       inp.dx -= Math.max(-cap, Math.min(cap, my * 0.45)) / sens; inp.dy -= Math.max(-cap, Math.min(cap, (best.pitch - was.pitch) * 0.3)) / sens * (this.settings.invert ? -1 : 1);
     }
-    const pull = dt * (this.view.ads > 0.5 ? 2.2 : 1.3) * near;
+    const pull = dt * (this.view.ads > 0.5 ? 2.8 : 1.5) * near;
     inp.dx -= best.dy * pull / sens; inp.dy -= best.dp * pull * 0.6 / sens * (this.settings.invert ? -1 : 1);
+  }
+
+  // What sits under the crosshair right now: 0 nothing, 1 an enemy's body, 2 an enemy's head (not through walls).
+  // Only lights the crosshair and the scope; where shots go is still the normal hit test.
+  _onTarget() {
+    const c = this.camera.position, d = this.camera.getWorldDirection(this._tgtDir || (this._tgtDir = new THREE.Vector3())), L = this.local;
+    const w = this.world.raycast(c.x, c.y, c.z, d.x, d.y, d.z, 200); let best = w ? w.t : 200, hit = 0;
+    for (const o of this.players.values()) {
+      if (o === L || !o.alive || o.afk || !this.isEnemy(L, o)) continue;
+      const hb = this.hitboxes(o);
+      const rh = rayBox(c.x, c.y, c.z, d.x, d.y, d.z, hb.head[0], hb.head[1]); if (rh && rh.t < best) { best = rh.t; hit = 2; }
+      const rb = rayBox(c.x, c.y, c.z, d.x, d.y, d.z, hb.body[0], hb.body[1]); if (rb && rb.t < best) { best = rb.t; hit = 1; }
+    }
+    return hit;
+  }
+
+  // Looking around from the keyboard (arrow keys by default) for laptops and anyone tired of the mouse.
+  // A tap nudges, holding speeds up to a full turn in about 1.4 s; aiming slows it with the zoom.
+  // Quick turn swings 180° in a fifth of a second.
+  _keyLook(dt, zoom) {
+    const k = this.input.keys, v = this.view, s = (this.settings.sens || 1) * zoom;
+    const h = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), u = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
+    this._klT = h || u ? (this._klT || 0) + dt : 0;
+    const ramp = 0.35 + 0.65 * Math.min(1, this._klT / 0.4);
+    if (h) v.yaw -= h * 4.5 * ramp * s * dt;
+    if (u) v.pitch = Math.max(-1.55, Math.min(1.55, v.pitch + u * 2.2 * ramp * s * dt));
+    if (this.input.pressed.has('KeyZ') && !this._quick) this._quick = { left: Math.PI, t: 0 };
+    if (this._quick) { const step = Math.min(this._quick.left, dt * Math.PI / 0.2); v.yaw += step; this._quick.left -= step; if (this._quick.left <= 1e-4) this._quick = null; }
   }
 
   // ---------------------------------------------------------------- main update
@@ -1454,6 +1482,7 @@ export class Game {
     }
     const mdx = inp.dx, mdy = inp.dy;
     inp.dx = 0; inp.dy = 0;
+    if (inputActive && L.alive) this._keyLook(dt, zoom);
     const keys = inputActive ? inp.keys : new Set();
     const pressed = inputActive ? inp.pressed : new Set();
 
@@ -1647,6 +1676,7 @@ export class Game {
       const ql = this.settings.quality; { const d = Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z) * this.camera.fov / 80; const dd = d / DEVICE.p.detail; p.avatar.setDetail(ql !== 'low' && dd < (ql === 'high' ? 13 : 8) ? 2 : dd < (ql === 'low' ? 5 : 14) ? 1 : 0); }
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
+      p.avatar.setSide(p.afk ? null : this.isEnemy(this.local, p) ? 'foe' : 'mate');
       p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, jet: this.inter.hasJet(p), alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
     }
 
@@ -1780,6 +1810,7 @@ export class Game {
       knifeReady: this.time >= L.nextMelee,
     });
     h.setCrosshair(this.spreadFor(L, this.adsAccuracy(L, this.view.ads)), L.alive && (this.tp.on ? !this.scoped : this.view.ads < 0.6), L.weapon === 'knife');
+    h.setTarget(L.alive ? this._onTarget() : 0);
     h.setScope(!!this.scoped, this.time < L.nextShot);
     h.setLowHealth(L.alive && L.hp < 20, L.hp);
     h.setStreak(L.streak);

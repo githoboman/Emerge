@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { PLAYER, WEAPONS } from './config.js';
 import { rayBox } from './physics.js';
 
-const SIDE = 0.62, UP = 0.16, BACK = 2.9, SIDE_ADS = 0.52, BACK_ADS = 1.45, PAD = 0.16;
+// sized for the bigger characters (CHAR_SCALE): higher and further back so they never cover the crosshair
+const SIDE = 0.78, UP = 0.62, BACK = 3.5, SIDE_ADS = 0.66, BACK_ADS = 1.8, PAD = 0.16;
 const lerp = (a, b, k) => a + (b - a) * k;
 const SWITCH = 0.34;                                    // seconds for the camera to travel between views
 const smooth = (x) => x * x * (3 - 2 * x);

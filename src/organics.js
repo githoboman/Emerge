@@ -208,12 +208,13 @@ export function createOrganics(K, world) {
   return { put, P, cylCol, tunnelCol, build };
 }
 
-// Phones (and the Android app) get light grass: shorter, about half the tufts, two blades a tuft.
+// Grass stays short on every device (ankle height on a character) so it never hides a player.
+// Phones (and the Android app) also get about half the tufts and two blades a tuft.
 export const GRASS = { lite: false };
 
 // Wind-blown grass / clover tufts. place(rnd) -> [x, y, z, scale, colour] | null
 export function plantGrass(group, count, place, seed = 5) {
-  const rnd = rngOf(seed), lite = GRASS.lite, tall = lite ? 0.6 : 1;
+  const rnd = rngOf(seed), lite = GRASS.lite, tall = lite ? 0.34 : 0.4;
   // maps are stretched 1.6x wider after they are built: a desktop gets more tufts to cover the bigger ground,
   // phones and the app keep the same small number (spread thinner) so they cost nothing extra
   count = Math.round(count * (lite ? 0.5 : 1.6));

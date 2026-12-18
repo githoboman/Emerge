@@ -2,14 +2,15 @@
 
 A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Tavern Hackathon on Gno.land** — playable in the **browser** (desktop & mobile) and as a **native Android app** with full gamepad and multi-touch controls, silent auto-provisioned Guest Wallet (zero extension or wallet-connect prompt required on mobile APK), on-chain ELO leaderboards, GRC721 trophy skins, and escrowed GNOT wager rooms.
 
+- **Play in Browser:** https://playemerge.xyz
 - **Live Gno.land Mainnet (`gnoland-1`):** https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
 - **Live Gno.land Testnet (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
-- **Download Android App:** **[emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** (signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** (signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.2.1-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.3.0-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
@@ -95,6 +96,9 @@ Emerge has dedicated control schemes for **Desktop (Keyboard & Mouse)**, **Mobil
 | F | Inspect · plant · defuse |
 | T | First person / third person |
 | Tab / M | Scoreboard / big map |
+| ← → ↑ ↓ | Look around without a mouse (hold to turn faster) |
+| Z | Quick turn (180°) |
+| / and . | Fire / aim, from the keyboard |
 
 ### Mobile App & Touch Controls
 
@@ -154,11 +158,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** (3.4 MB, signed release APK)
+- **Direct Download:** **[Download emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** (3.4 MB, signed release APK)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.2.1.apk](release/emerge-v2.2.1.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.3.0.apk](release/emerge-v2.3.0.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -213,6 +217,13 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
 - **Music** is rendered once into looping layers when a match starts, so it keeps playing through a stutter. In big fights, far-away sound effects are dropped instead of overloading the phone's audio.
 - **Look:** the gamepad right stick uses a smooth response curve measured on the stick's whole tilt, so rolling it round turns at an even speed, with a turn boost when held at the edge (about 1.5 s for a full 360). Fast mouse flicks are never dropped, and aim assist does not slow a fast swing.
+- **Final build (2.3.0):**
+  - Characters are drawn 30% bigger (`CHAR_SCALE` in `src/config.js`), and their hitboxes grow with them, so the body you see is the body you hit. Movement is unchanged.
+  - Enemies carry a red arrow over their heads, hidden behind walls. Teammates get a small blue dot you can see through walls.
+  - The crosshair and the sniper scope turn red while an enemy is under them, brighter on the head.
+  - Easy bots run at 74% speed, react slower and chase less.
+  - Grass is short on every device, so it never hides a player.
+  - A new app icon and splash screen, drawn from the game's own fox.
 - **Game pace:** the world runs at 90% of real time (`GAME_PACE` in `src/config.js`), which keeps every move the same shape, just a little calmer.
 - **Guns** for you and every other player are built in quiet moments after a match loads, so buying or picking up a new gun doesn't stall the game.
 

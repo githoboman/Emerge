@@ -5,6 +5,9 @@ export const SIM_DT = 1 / SIM_HZ;
 // the whole world (players, bots, shots in flight) runs at this share of real time: 0.9 is a touch calmer than
 // before with exactly the same moves, jumps and slides, just unhurried. Clocks and fire rates stay in real time.
 export const GAME_PACE = 0.9;
+// characters are drawn this much bigger in a match, and their shot hitboxes grow with them, so the body
+// you see is the body you hit. Movement (PLAYER below) keeps its own collision box and is not affected.
+export const CHAR_SCALE = 1.3;
 
 export const PLAYER = {
   radius: 0.38,          // half-width of player box
