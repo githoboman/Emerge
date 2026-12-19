@@ -6,6 +6,7 @@
 // sculpt.js; everything else (eyes, buckles, whiskers) stays a separate crisp detail.
 import * as THREE from 'three';
 import { SURF } from './surface.js';
+import { CHAR_BULK } from './config.js';
 
 const G = {
   ball: new THREE.SphereGeometry(1, 18, 13), small: new THREE.SphereGeometry(1, 9, 7), half: new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -160,6 +161,23 @@ export const CHARACTERS = {
 export const CHAR_IDS = Object.keys(CHARACTERS);
 export const charOf = (id) => (Object.hasOwn(CHARACTERS, id) ? id : 'hopbot');
 
+// Thicken what hangs off a bone without making it longer: every piece grows sideways (the bone runs along y),
+// whichever way that piece itself is turned. Heads grow a little so they still sit right on the shoulders.
+const AX = new THREE.Vector3();
+function fatten(bone, k) {
+  for (const o of bone.children) {
+    if (!o.isMesh) continue;
+    o.position.x *= k; o.position.z *= k;
+    for (const a of ['x', 'y', 'z']) { AX.set(0, 0, 0); AX[a] = 1; AX.applyQuaternion(o.quaternion); o.scale[a] *= Math.hypot(AX.x * k, AX.y, AX.z * k); }
+  }
+}
+function bulk(av, k) {
+  fatten(av.hips, k); fatten(av.torso, k);
+  for (const { th, kn } of av.legs) { fatten(th, k * 1.05); fatten(kn, k * 1.05); th.position.x *= k; }
+  for (const { sh, el } of av.arms) { fatten(sh, k * 1.1); fatten(el, k * 1.05); sh.position.x *= 1 + (k - 1) * 0.8; }
+  av.head.scale.multiplyScalar(1 + (k - 1) * 0.35);
+}
+
 // body, limbs, gear, tail and wings from the character's palette
 export function dress(av, C, mat, team, glow) {
   // which colours are flesh, and what they are made of
@@ -214,6 +232,7 @@ export function dress(av, C, mat, team, glow) {
     add(sh, 'cyl', suit, [0.066, 0.05, 0.07], [0, -0.12, 0], [0, 0, 0], SOLID); add(el, 'cyl', pad, [0.055, 0.045, 0.057], [0, -0.195, 0]);
     add(el, 'ball', hand, [0.042, 0.05, 0.048], [0, -0.258, -0.005]); for (const f of [-1, 0, 1]) add(el, 'cap', hand, [0.015, 0.052, 0.016], [f * 0.026, -0.297, -0.028], [0.9, 0, 0]); add(el, 'cap', hand, [0.015, 0.04, 0.016], [-s * 0.045, -0.268, -0.03], [0.6, 0, -s * 0.6]);
   });
+  bulk(av, CHAR_BULK);
   if (C.tail) {
     const t = av.tail = new THREE.Group(); t.position.set(0, 0.02, 0.13); av.hips.add(t);
     if (C.tail === 'fox') { add(t, 'cap', fur, [0.045, 0.12, 0.045], [0, 0.01, 0.07], [-1.1, 0, 0]); add(t, 'ball', fur, [0.085, 0.085, 0.16], [0, 0.07, 0.2], [-0.5, 0, 0], { fur: 0.06 }); add(t, 'ball', fur, [0.1, 0.1, 0.16], [0, 0.19, 0.32], [-0.9, 0, 0], { fur: 0.07 }); add(t, 'ball', c('#f1e3cf'), [0.07, 0.075, 0.13], [0, 0.34, 0.4], [-1.15, 0, 0], { fur: 0.055 }); }

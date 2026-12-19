@@ -12,6 +12,7 @@ import { MAP_LIST, PLANT_MAPS, ZONE_MAPS, CLASSIC_MAPS, ROYALE_MAPS } from './ma
 import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
 import { music } from './music.js';
 import { ambience } from './ambience.js';
+import { createLobby, PUBLIC_MAX } from './lobby.js';
 import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { initGamepad, pollGamepad, padInfo, padActive, padLabels } from './gamepad.js';
@@ -94,7 +95,7 @@ renderer.toneMappingExposure = 1.05;
 
 let last = performance.now();
 updateTouchMode();
-window.__emerge = window.__hoptown = { get game() { return game; }, music, ambience };
+window.__emerge = window.__hoptown = { get game() { return game; }, get lobby() { return lobby; }, music, ambience };
 
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
@@ -310,7 +311,7 @@ $('invert').checked = settings.invert; $('invert').onchange = () => { settings.i
 let loadout = { ...DEFAULT_LOADOUT, ...store.get('loadout', {}) };
 if (!PRIMARIES.includes(loadout.primary)) loadout.primary = DEFAULT_LOADOUT.primary;
 if (!SECONDARIES.includes(loadout.secondary)) loadout.secondary = DEFAULT_LOADOUT.secondary;
-const WTAG = { rifle: 'All-round', smg: 'Fast, up close', shotgun: 'One pump, up close', sniper: 'Long range, scoped', volt: 'Lightning jumps to a second enemy', lmg: '70 rounds, slow feet', rail: 'Beam goes through everyone', pistol: 'Sidearm, quick', hcannon: 'Sidearm, hits hard', firefly: 'Sidearm, full auto' };
+const WTAG = { rifle: 'All-round', smg: 'Fast, up close', shotgun: 'One pump, up close', sniper: 'Long range, scoped', volt: 'Lightning jumps to a second enemy', lmg: '60 rounds, slow feet', rail: 'Two hits, goes through a line', pistol: 'Sidearm, quick', hcannon: 'Sidearm, hits hard', firefly: 'Sidearm, full auto' };
 function weaponStats(id) {
   const w = WEAPONS[id];
   const dmg = Math.min(100, Math.round(((w.damage * (w.pellets || 1)) / 120) * 100));
@@ -351,7 +352,7 @@ const gnoUi = initGnoUi({
     if (modeId && MODES[modeId]) { selMode = modeId; store.set('mode', selMode); }
     $('room').value = normRoom(code);
     paintSel();
-    $('play-online').click();
+    start('online');                       // a wager room is never listed for strangers
   },
   setExtraColors: (list) => { const k = list.join(); if (k !== extraColors.join()) { extraColors = list; paintMenuSwatches(); } },
   applyProfile: (p) => {
@@ -379,25 +380,32 @@ async function enterTouchLandscape() {
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch { }
 }
 
-async function start(mode) {
+// pub: the match is listed for everyone online. room / map / mode: go straight to this match instead of the menu's pick
+async function start(mode, { pub = false, room: toRoom = '', map = '', mode: toMode = '', fresh = false, cap = 0, real = false, duel = false } = {}) {
   enterLockedFullscreen();
   enterTouchLandscape();
   initAudio(); setVolume(settings.volume); ambience.warm(selMap);
   const opts = commonOpts();
   if (mode === 'online') {
-    let room = normRoom($('room').value);
+    let room = normRoom(toRoom || $('room').value);
     if (!room) room = randRoom();
-    $('room').value = room;
-    $('status').textContent = 'Connecting to room ' + room + '…';
+    if (!toRoom) $('room').value = room;
+    if (MODES[toMode] && mapOk(map, toMode)) { opts.map = map; opts.mode = toMode; opts.rules = rulesFor(toMode); }
+    if (duel) { opts.mode = 'ffa'; opts.map = mapOk(opts.map, 'ffa') ? opts.map : 'maple'; opts.rules = { ...rulesFor('ffa'), limit: 10, time: 300 }; }
+    opts.cap = pub ? cap || PUBLIC_MAX : 0; opts.realOnly = !!real;
+    if (real) opts.bots = duel ? 1 : 3;                // practice partners, gone once somebody real is here
+    else if (pub) opts.bots = Math.max(5, opts.bots);  // never an empty world while the first players arrive
+    say(fresh ? 'Opening a match…' : toRoom ? 'Joining the match…' : 'Connecting to room ' + room + '…');
     const net = (params.has('local') ? new LocalNet() : new RtcNet());
     const testNet = params.has('test') ? { relays: params.get('relay') ? [params.get('relay')] : undefined, noP2P: params.has('nop2p') } : {};
     try { await net.connect(room, { deafMs: +(params.get('deaf') || 0), idPrefix: params.get('idp') || undefined, ...testNet }); }
-    catch (e) { console.error(e); $('status').textContent = 'Could not connect: ' + (e.message || e); return; }
+    catch (e) { console.error(e); say('Could not connect: ' + (e.message || e)); return false; }
     opts.net = net; opts.roomCode = room;
     const url = new URL(location.href); url.searchParams.set('room', room);
     history.replaceState(null, '', url);
-    $('status').textContent = '';
+    say('');
   }
+  publicRoom = mode === 'online' && pub;
   if (game) game.dispose();
   preview.stop();
   game = new Game(renderer, opts);
@@ -406,17 +414,21 @@ async function start(mode) {
   document.body.classList.add('ingame');
   $('menu').style.display = 'none';
   game.hud.show(true);
-  if (opts.roomCode) game.hud.feedText(`Online room ${opts.roomCode}. Press Esc to copy the invite link`, '#ffd60a');
+  if (publicRoom) game.hud.feedText(toRoom && !fresh ? 'Joining the match…' : 'Match open. Anyone online can join while you play', '#ffd60a');
+  else if (opts.roomCode) game.hud.feedText(`Online room ${opts.roomCode}. Press Esc to copy the invite link`, '#ffd60a');
+  lobby.beat();
   // no song in a match: the world's own sounds instead (wind, birds, the street, the sea...)
   music.stop(); ambience.setVolume(settings.music); ambience.play(game.mapId || selMap);
   applyKeyLabels();
-  game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
+  game.onKicked = (why) => { leaveToMenu(why || 'You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
   if (padActive()) game.altInput = true; else lock();
   resScale = 1; slow = 0; fast = 0; noShadow = false; applyQuality(); checkTurn();
+  return true;
 }
 
 function leaveToMenu(msg = '') {
+  publicRoom = false;
   touchCtrl.reset(true); music.stop(); ambience.stop();
   document.body.classList.remove('ingame');
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch { }
@@ -427,11 +439,127 @@ function leaveToMenu(msg = '') {
   $('pause').style.display = 'none'; $('hud').style.display = 'none'; $('menu').style.display = 'block';
   preview.start();
   const url = new URL(location.href); url.searchParams.delete('room'); history.replaceState(null, '', url);
-  $('status').textContent = msg;
+  say(msg); lobby.beat(); paintOnline();
 }
 
+// ---------------------------------------------------------------- who is online, one-tap matches and invites
+function say(t) { $('status').textContent = t; }
+// what the Online settings say, and what each kind of match means
+const online = { kind: 'mixed', size: 8, only: false, invites: true, ...store.get('online', {}) };
+const setOnline = (o) => { Object.assign(online, o); store.set('online', online); paintKinds(); lobby.beat(); };
+const KINDS = { duel: () => ({ duel: true, real: true, cap: 2 }), real: () => ({ real: true, cap: online.size }), mixed: () => ({ cap: online.size }) };
+let publicRoom = false, finding = 0, joining = false, showMe = !!store.get('showOnline', true);
+const humans = () => game ? [...game.players.values()].filter(p => !p.isBot).length : 1;
+const lobby = createLobby({
+  local: params.has('local'), relays: params.get('relay') ? [params.get('relay')] : undefined,
+  onChange: () => paintOnline(), onInvite: (v) => showInvite(v),
+  onDecline: (p) => { if (game) game.hud.feedText(`${p.name} can’t play right now`, '#aaa'); },
+  me: () => {
+    const on = !!(game && game.net), open = on && publicRoom;
+    return { name: ($('name').value || 'Player').trim(), color, state: finding ? 'find' : on ? 'room' : game ? 'bots' : 'menu', room: open ? game.roomCode : '', map: game ? game.mapId : selMap, mode: game ? game.mode : selMode,
+      count: humans(), host: on && game.isHost, cap: open ? game.opts.cap : 0, real: open && game.opts.realOnly, want: finding ? online.kind : '', only: finding && online.only ? selMode : '', hidden: !open && !finding && (!showMe || document.hidden) };
+  },
+});
+const mapName = (id) => (MAP_LIST.find(m => m.id === id) || { name: '' }).name, modeName = (id) => MODES[id] ? MODES[id].name : '';
+const where = (p) => [p.cap === 2 && p.real ? '1 V 1' : modeName(p.mode), mapName(p.map)].filter(Boolean).join(' · ');
+let onSig = '';
+function paintOnline() {
+  if (game) return;
+  const all = lobby.players(), n = all.length, q = $('on-search').value.trim().toLowerCase();
+  $('on-badge').hidden = !n; $('on-badge').textContent = n;
+  const open = lobby.rooms().length;
+  $('on-count').textContent = !lobby.connected ? 'Connecting…' : n ? `${n} player${n > 1 ? 's' : ''} online · ${open || 'no'} open match${open === 1 ? '' : 'es'}` : 'Nobody else online yet';
+  $('on-dot').className = lobby.connected ? n ? 'on-yes' : 'on-wait' : '';
+  $('on-search').hidden = n < 6 && !q;
+  const rows = all.filter(p => !q || p.name.toLowerCase().includes(q)).slice(0, 60), full = (p) => p.count >= p.cap;
+  const sig = JSON.stringify([lobby.connected, q, rows.map(p => [p.id, p.name, p.color, p.state, p.room, p.map, p.mode, p.count, p.cap, p.real])]);
+  if (sig === onSig) return; onSig = sig;           // a tap must not land on a row that was just rebuilt
+  $('on-list').replaceChildren(...rows.map(p => {
+    const row = document.createElement('div'), dot = document.createElement('i'), t = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small');
+    row.className = 'on-row'; dot.style.background = p.color; b.textContent = p.name;
+    s.textContent = p.room ? `${p.count}/${p.cap} · ${where(p)}` : p.state === 'room' ? 'In a private match' : p.state === 'find' ? 'Looking for a match' : p.state === 'bots' ? 'Playing with bots' : 'In the menu';
+    t.append(b, s); row.append(dot, t);
+    if (p.room || p.state !== 'room') {
+      const act = document.createElement('button'); act.type = 'button'; act.className = 'mini'; act.dataset.id = p.id;
+      act.textContent = p.room ? full(p) ? 'Full' : 'Join' : 'Invite'; act.disabled = !!p.room && full(p); act.setAttribute('aria-label', `${act.textContent} ${p.name}`); row.append(act);
+    }
+    return row;
+  }));
+  if (!rows.length) { const e = document.createElement('p'); e.className = 'hint'; e.textContent = q ? 'No one online has that name.' : lobby.connected ? 'Nobody else is online yet. Open a match and they can join you while you play.' : 'Connecting…'; $('on-list').append(e); }
+}
+async function enter(opts) {
+  if (joining) return false; joining = true;
+  try { return await start('online', { pub: true, ...opts }); } finally { joining = false; }
+}
+const joinPublic = (p) => enter({ room: p.room, map: p.map, mode: p.mode, cap: p.cap, real: p.real, duel: p.cap === 2 && p.real });
+const openMatch = (kind = online.kind) => enter({ room: randRoom(), map: selMap, mode: selMode, fresh: true, ...KINDS[kind]() });
+function stopFinding() { finding = 0; $('play-find').textContent = 'Find a match'; }
+$('play-find').onclick = async () => {
+  if (joining) return;
+  if (finding) { stopFinding(); say(''); lobby.beat(); return; }
+  const job = finding = Date.now(); $('play-find').textContent = 'Cancel'; say('Looking for a match…');
+  enterTouchLandscape();
+  const r = await lobby.find(() => finding !== job, { kind: online.kind, only: online.only ? selMode : '' });
+  if (finding !== job) return;
+  if (r) await joinPublic(r);
+  else if (lobby.connected) await openMatch();
+  else say('Can’t reach the player list. Check your connection, or use a room code.');
+  stopFinding(); lobby.beat();
+};
+$('on-list').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'), p = b && lobby.players().find(x => x.id === b.dataset.id); if (!p) return;
+  stopFinding();
+  if (p.room) { joinPublic(p); return; }
+  if (!await openMatch()) return;
+  lobby.invite(p.id, { room: game.roomCode, map: game.mapId, mode: game.mode, cap: game.opts.cap, real: game.opts.realOnly });
+  game.hud.feedText(`Invite sent to ${p.name}`, '#ffd60a');
+});
+$('on-search').addEventListener('input', paintOnline);
+$('on-show').checked = showMe;
+$('on-show').onchange = () => { showMe = $('on-show').checked; store.set('showOnline', showMe); if (showMe) lobby.beat(); else lobby.bye(); };
+function paintKinds() {
+  for (const b of document.querySelectorAll('#vs-row button')) { const on = b.dataset.k === online.kind; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+  for (const b of document.querySelectorAll('#size-seg button')) b.classList.toggle('on', +b.dataset.n === online.size);
+  for (const b of document.querySelectorAll('#want-seg button')) b.classList.toggle('on', (b.dataset.w === 'mine') === online.only);
+  $('vs-note').textContent = online.kind === 'duel' ? 'A practice bot plays until your rival arrives.' : online.kind === 'real' ? 'Practice bots leave once someone joins.' : 'Starts right away. People join as you play.';
+}
+const setOnlineTab = (id) => { for (const x of document.querySelectorAll('#psub-find [data-oin]')) x.classList.toggle('on', x.dataset.oin === id); };
+$('online-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setOnlineTab(b.dataset.oin); if (!finding) say(''); } });
+$('vs-row').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (finding) { stopFinding(); say(''); } setOnline({ kind: b.dataset.k }); });
+$('size-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOnline({ size: +b.dataset.n }); });
+$('want-seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setOnline({ only: b.dataset.w === 'mine' }); });
+$('on-inv').checked = online.invites; $('on-inv').onchange = () => setOnline({ invites: $('on-inv').checked });
+$('room-real').checked = !!store.get('roomReal', false); $('room-real').onchange = () => store.set('roomReal', $('room-real').checked);
+if (!KINDS[online.kind]) online.kind = 'mixed';
+paintKinds(); if (params.get('room')) { setPlaySub('find'); setOnlineTab('room'); }
+$('room-public').checked = !!store.get('roomPublic', false); $('room-public').onchange = () => store.set('roomPublic', $('room-public').checked);
+
+// someone asks you to play: works in the menu and in the middle of a match with bots
+let invite = null, inviteT = 0;
+function showInvite(v) {
+  if (invite || joining || storyOn || (game && game.net)) return;
+  if (!online.invites) { lobby.decline(v.from); return; }
+  invite = v; $('inv-title').textContent = `${v.name} wants to play`; $('inv-text').textContent = where(v); $('invite').querySelector('i').style.background = v.color;
+  $('invite').hidden = false; clearTimeout(inviteT); inviteT = setTimeout(() => answerInvite(false, true), 25000);
+}
+function answerInvite(yes, silent) {
+  const v = invite; if (!v) return; invite = null; clearTimeout(inviteT); $('invite').hidden = true;
+  if (yes) { stopFinding(); joinPublic(v); } else if (!silent) lobby.decline(v.from);
+}
+$('inv-yes').onclick = () => answerInvite(true); $('inv-no').onclick = () => answerInvite(false);
+document.addEventListener('keydown', (e) => {
+  if (!invite || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === 'KeyY' || e.code === 'KeyN') { e.preventDefault(); e.stopPropagation(); answerInvite(e.code === 'KeyY'); }
+}, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!(game && game.net) && !finding) lobby.bye(); } else lobby.beat(); });
+window.addEventListener('pagehide', () => lobby.bye());
+window.addEventListener('pageshow', (e) => { if (e.persisted) lobby.beat(); });
+// after the menu is up, so it never slows the start; the automatic tests stay off the real list
+if (!params.has('test') || params.has('local') || params.has('lobby')) setTimeout(() => lobby.start(), params.has('test') ? 0 : 1200);
+paintOnline();
+
 $('play-bots').onclick = () => start('offline');
-$('play-online').onclick = () => start('online');
+$('play-online').onclick = () => start('online', { pub: $('room-public').checked, real: $('room-real').checked, cap: online.size });
 $('resume').onclick = () => resumeGame(true);
 $('copy-code').onclick = async () => {
   const code = game && game.roomCode; if (!code) return;

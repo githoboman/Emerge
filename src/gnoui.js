@@ -12,6 +12,7 @@ import {
   reportWagerWinnerOnChain, cancelWagerRoomOnChain,
 } from './gno.js';
 import { COLORS, ONCHAIN_GUN } from './config.js';
+import { MODES } from './modes.js';
 import { MAP_LIST } from './maps/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -55,6 +56,53 @@ export function initGnoUi(hooks) {
     finally { if (btn) btn.disabled = false; }
   };
 
+  // ---- pages: a home page with one card per thing you can do, and each card opens its own page
+  const PAGES = {
+    home: ['Gno.land', 'Play first. Save your name, rank and trophies here whenever you like.'],
+    profile: ['Profile', 'Save your callsign and nobody else can take it.'],
+    board: ['Ranks', 'Every saved match moves your rating up or down.'],
+    clans: ['Clans', 'Wear one tag and add your ratings together.'],
+    trophies: ['Trophies', 'Earn one in a match and its colour is yours to wear.'],
+    wagers: ['Wagers', 'Everyone puts in the same GNOT. The winner takes the pot.'],
+    wallet: ['Wallet', 'It holds your GNOT and pays the small fee each time you save.'],
+  };
+  function go(id, inner) {
+    document.querySelectorAll('.gno-pane').forEach(x => x.classList.toggle('on', x.id === 'gsub-' + id));
+    $('gno-title').textContent = PAGES[id][0]; $('gno-about').textContent = PAGES[id][1]; $('gno-back').hidden = id === 'home';
+    msg(''); $('gw-seed-in').value = '';                  // never leave the backup words on screen
+    const pane = $('gsub-' + id), first = pane.querySelector('.gseg button'); if (first) inside(pane, inner || first.dataset.gin);
+    if (id === 'wagers') { const c = hooks.getSelection(), m = MAP_LIST.find(x => x.id === c.map); $('wg-where').textContent = `You play ${MODES[c.mode].name} on ${m ? m.name : c.map}. Change it on the Play screen.`; }
+  }
+  function inside(pane, key) {
+    pane.querySelectorAll('.gseg button').forEach(b => { b.classList.toggle('on', b.dataset.gin === key); b.setAttribute('aria-pressed', String(b.dataset.gin === key)); });
+    pane.querySelectorAll('.gin').forEach(x => x.classList.toggle('on', x.dataset.gin === key));
+  }
+  // the one thing worth doing next, so nobody has to work out the order
+  let next = null, ready = false;                          // ready: the saved wallet has been looked up
+  function paintHome() {
+    const w = getWalletState(), p = w.profile, mine = !!(p && p.exists && p.verified), net = getActiveNetwork(), q = getQueue().length;
+    const poor = w.balanceUgnot < (net.gasFeeUgnot || 200_000) + 1_600_000;
+    $('gh-dot').style.background = mine ? p.color : hooks.getColor();
+    $('gh-name').textContent = mine ? (p.clan ? `[${p.clan}] ` : '') + p.callsign : (hooks.getCallsign() || 'Player');
+    let line, label;
+    if (!ready) { $('gh-line').textContent = 'Checking your account…'; $('gh-next').hidden = true; return; }
+    if (!w.connected) { line = 'Your matches are not being saved.'; label = 'Turn on saving'; next = () => $('gw-guest').click(); }
+    else if (!mine) {
+      line = poor ? 'Add a little GNOT to your wallet, then claim this name.' : 'This name is not saved yet.';
+      label = poor ? 'Add GNOT' : 'Claim your name'; next = () => go(poor ? 'wallet' : 'profile');
+    } else {
+      line = `${p.tier} · rating ${p.rating} · ${p.wins} win${p.wins === 1 ? '' : 's'} in ${p.matches} match${p.matches === 1 ? '' : 'es'}`;
+      if (q && poor) { line += ` · ${q} waiting to be saved`; label = 'Add GNOT'; next = () => go('wallet'); }
+      else if (q) { label = `Save ${q} match${q === 1 ? '' : 'es'}`; next = () => $('gw-sync').click(); }
+      else { label = 'See ranks'; next = () => go('board'); }
+    }
+    $('gh-line').textContent = line; $('gh-next').textContent = label; $('gh-next').hidden = false;
+    $('gh-profile').textContent = mine ? 'Name saved ✓' : 'Own your name and colour';
+    $('gh-clans').textContent = p && p.clan ? `You are in ${p.clan}` : 'Team up under one tag';
+    $('gh-trophies').textContent = p && p.badges && p.badges.length ? `${p.badges.length} of ${TROPHY_SKINS.length} earned` : 'Win new colours';
+    $('gh-wallet').textContent = w.connected ? formatGnot(w.balanceUgnot) : 'Not connected';
+  }
+
   function getQueue() { return store.get('pendingMatches', []); }
   function setQueue(q) { store.set('pendingMatches', q.slice(-10)); paintSyncBtn(); }
   function paintSyncBtn() {
@@ -62,7 +110,7 @@ export function initGnoUi(hooks) {
     if (!btn) return;
     const q = getQueue();
     btn.hidden = q.length === 0;
-    if (q.length) btn.textContent = `Sync ${q.length} queued match${q.length > 1 ? 'es' : ''} on-chain`;
+    if (q.length) btn.textContent = `Save ${q.length} waiting match${q.length > 1 ? 'es' : ''}`;
   }
 
   function unlockedColors(w) { return (w.profile && w.profile.skins) || []; }
@@ -116,8 +164,8 @@ export function initGnoUi(hooks) {
     if (!b) return;
     const done = !!b.completed;
     banner.classList.toggle('done', done);
-    banner.innerHTML = `<div><b>Daily Bounty: ${esc(b.title)}</b> <span>(${esc(b.desc)})</span></div>
-      <span class="bounty-pill">${done ? `Done ✓ · Streak ${b.streak || 1}d` : `+${b.bonus_elo} ELO · Active`}</span>`;
+    banner.innerHTML = `<div><b>Daily Bounty: ${esc(b.title)}</b> <span>${esc(b.desc)}</span></div>
+      <span class="bounty-pill">${done ? `Done ✓ · ${b.streak || 1} day streak` : `+${b.bonus_elo} ELO`}</span>`;
   }
 
   function paintWallet() {
@@ -135,12 +183,13 @@ export function initGnoUi(hooks) {
       ? `<b>${w.type === 'adena' ? 'ADENA' : 'GUEST'}</b> ${esc(shortAddr(w.address))} · ${esc(formatGnot(w.balanceUgnot))}` +
         (p && p.exists
           ? `<br>${p.verified ? '✓ ' : ''}${clanTag}${esc(p.callsign)} · ${esc(p.tier)} ${p.rating} ELO · ${p.wins}W/${p.matches}M · ${p.badges.length}/6 trophies`
-          : '<br>No profile on-chain yet (save one in Profile).')
-      : 'Disconnected. Solo & Online play works with no wallet.';
+          : '<br>No profile saved yet.')
+      : 'Not connected. You can still play everything.';
     if ($('gc-status')) {
       $('gc-status').innerHTML = p && p.clan
-        ? `Active squad: <b>[${esc(p.clan)}]</b> · Bounty streak: <b>${p.bounty_streak || 0}d</b> (${p.bounties_done || 0} completed)`
-        : 'Not in a clan yet. Create or join a 2–5 letter squad tag below!';
+        ? `You are in <b>[${esc(p.clan)}]</b>`
+        : 'You are not in a clan.';
+      $('gc-leave').hidden = !(p && p.clan);
     }
     $('gw-adena').disabled = !w.hasAdena;
     $('gw-adena').title = w.hasAdena ? '' : 'Adena extension not detected (Guest Wallet is active automatically)';
@@ -149,6 +198,7 @@ export function initGnoUi(hooks) {
     paintTrophies();
     paintBounty();
     paintSyncBtn();
+    paintHome();
   }
 
   async function adoptProfile() {
@@ -179,7 +229,7 @@ export function initGnoUi(hooks) {
       paintBounty();
 
       if ($('gno-overview')) {
-        $('gno-overview').innerHTML = `<span><b>${esc(net.chainId)}</b></span><span><b>${ov.players}</b> Players</span><span><b>${ov.clans_count ?? 0}</b> Clans</span><span><b>${ov.matches}</b> Matches</span><span><b>${ov.trophies}</b> Trophies</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> Wagered</span>`;
+        $('gno-overview').innerHTML = `<span>${net.faucetUrl ? 'Testnet' : 'Live on mainnet'}</span><span><b>${ov.players}</b> ${ov.players === 1 ? 'player' : 'players'}</span><span><b>${ov.clans_count ?? 0}</b> ${ov.clans_count === 1 ? 'clan' : 'clans'}</span><span><b>${ov.matches}</b> ${ov.matches === 1 ? 'match' : 'matches'}</span><span><b>${ov.trophies}</b> ${ov.trophies === 1 ? 'trophy' : 'trophies'}</span><span><b>${esc(formatGnot(ov.wagered_ugnot))}</b> wagered</span>`;
       }
 
       if ($('clans-body')) {
@@ -190,17 +240,17 @@ export function initGnoUi(hooks) {
               <span>#${c.rank}</span>
               <i class="dot" style="background:${myClan === c.tag ? '#23824a' : '#ffc629'}"></i>
               <b><span class="clan-tag">[${esc(c.tag)}]</span> ${esc(c.name)}</b>
-              <em>${c.members} mbr${c.members > 1 ? 's' : ''}</em>
+              <em>${c.members} member${c.members > 1 ? 's' : ''}</em>
               <span>${c.total_elo} ELO</span>
               ${myClan === c.tag ? '<span>Joined ✓</span>' : `<button type="button" class="mini" data-join-clan="${esc(c.tag)}">Join</button>`}
             </div>`).join('')
-          : 'No clans registered yet. Create the first [TAG] above!';
+          : 'No clans yet. Start the first one.';
       }
 
       const lb = filteredLb || ov.leaderboard || [];
       $('lb-body').innerHTML = lb.length
         ? lb.slice(0, 12).map(r => `<div class="lb-row"><span>#${r.rank}</span><i class="dot" style="background:${esc(r.color)}"></i><b>${r.clan ? `<span class="clan-tag">[${esc(r.clan)}]</span>` : ''}${r.verified ? '✓ ' : ''}${esc(r.callsign)}</b><em>${esc(r.tier)}</em><span>${r.rating}</span><span>${r.wins}W/${r.matches}M</span></div>`).join('')
-        : 'No matches recorded on this board yet.';
+        : 'No saved matches here yet.';
       const rm = ov.recent_matches || [];
       if ($('lb-matches')) {
         $('lb-matches').innerHTML = rm.length
@@ -221,9 +271,9 @@ export function initGnoUi(hooks) {
           ].join('');
           return `<div class="wg-row"><b>#${w.id} · Room ${esc(w.room)}</b> (${esc(w.map.toUpperCase())} · ${esc(w.mode.toUpperCase())}) · stake ${esc(formatGnot(w.stake))} · pot <b>${esc(formatGnot(w.pool))}</b> · ${w.participants.length}/${w.max_players} players · <b>${esc(w.status)}</b><div>${acts}</div></div>`;
         }).join('')
-        : 'No wager rooms yet. Create one above!';
+        : 'No open rooms. Start one and share its code.';
     } catch (e) {
-      $('lb-body').textContent = 'Realm query error: ' + String(e.message || e).slice(0, 100);
+      console.warn('gno boards', e); $('lb-body').textContent = 'Could not reach Gno.land. Check your connection, then tap Reload.';
     }
     paintTrophies();
   }
@@ -231,18 +281,18 @@ export function initGnoUi(hooks) {
   // ---- wiring
   onWalletChange(() => { paintWallet(); });
   $('gw-guest').onclick = (e) => busy(e.currentTarget, async () => {
-    msg('Activating Guest Wallet…');
+    msg('Opening your wallet…');
     await connectGuestWallet();
     await adoptProfile();
     const bal = getWalletState().balanceUgnot;
-    msg(bal > 0 ? `Guest Wallet ready (${formatGnot(bal)}).` : 'Guest Wallet ready! Copy address & fund via Faucet to write on-chain.');
+    msg(bal > 0 ? `Wallet ready (${formatGnot(bal)}).` : 'Wallet ready. Send a little GNOT to its address to start saving.');
     loadBoards(true);
   });
   $('gw-adena').onclick = (e) => busy(e.currentTarget, async () => { await connectAdena(); await adoptProfile(); msg('Adena connected ✓'); loadBoards(true); });
-  $('gw-off').onclick = () => { disconnectWallet(); msg('Wallet disconnected (offline/P2P play still works).'); };
-  $('gw-refresh').onclick = (e) => busy(e.currentTarget, async () => { await refreshWalletStatus(); await adoptProfile(); await loadBoards(true); msg(`Synced live ${getActiveNetwork().chainId} state ✓`); });
+  $('gw-off').onclick = () => { disconnectWallet(); msg('Wallet disconnected. You can still play everything.'); };
+  $('gw-refresh').onclick = (e) => busy(e.currentTarget, async () => { await refreshWalletStatus(); await adoptProfile(); await loadBoards(true); msg('Up to date ✓'); });
   $('gw-copy').onclick = async () => {
-    const a = getWalletState().address; if (!a) return msg('Activate Guest Wallet or Adena first.', true);
+    const a = getWalletState().address; if (!a) return msg('Connect a wallet first, under Network.', true);
     const net = getActiveNetwork();
     try { await navigator.clipboard.writeText(a); msg(`Copied ${a} (${net.chainId}).`); } catch { msg(a); }
   };
@@ -257,22 +307,20 @@ export function initGnoUi(hooks) {
     });
   }
 
-  if ($('gw-seed-btn')) {
-    $('gw-seed-btn').onclick = () => { $('gw-seed-box').hidden = !$('gw-seed-box').hidden; };
+  {
     $('gw-seed-show').onclick = () => {
       const m = getGuestMnemonic();
-      if (!m) return msg('No guest seed stored yet.', true);
+      if (!m) return msg('This wallet has no words stored here.', true);
       $('gw-seed-in').value = m;
-      msg('Current 12-word guest seed shown below — keep it private.');
+      msg('Your words are in the box. Keep them private.');
     };
     $('gw-seed-import').onclick = (e) => busy(e.currentTarget, async () => {
       const phrase = $('gw-seed-in').value.trim();
-      if (phrase.split(/\s+/).length < 12) throw new Error('Enter a valid 12- or 24-word BIP-39 seed phrase.');
+      if (phrase.split(/\s+/).length < 12) throw new Error('Enter all 12 or 24 words.');
       await connectGuestWallet(phrase);
       await adoptProfile();
       $('gw-seed-in').value = '';
-      $('gw-seed-box').hidden = true;
-      msg('Wallet imported & connected ✓');
+      msg('Wallet restored ✓');
       loadBoards(true);
     });
   }
@@ -285,7 +333,7 @@ export function initGnoUi(hooks) {
     $('gw-sync').onclick = (e) => busy(e.currentTarget, async () => {
       const q = getQueue();
       if (!q.length) return;
-      msg(`Submitting ${q.length} queued match(es) to Gno.land…`);
+      msg(`Saving ${q.length} match${q.length > 1 ? 'es' : ''}…`);
       const rest = [...q];
       while (rest.length) {
         await recordMatchOnChain(rest[0]);
@@ -294,7 +342,7 @@ export function initGnoUi(hooks) {
       }
       await adoptProfile();
       await loadBoards(true);
-      msg('All queued matches recorded on Gno.land ✓');
+      msg('All matches saved ✓');
     });
   }
 
@@ -313,18 +361,18 @@ export function initGnoUi(hooks) {
       secondary: $('gp-secondary').value,
     });
     paintSwatches();
-    msg('Trophy skin equipped ✓ (Save Profile to persist on-chain)');
+    msg('Colour on ✓ Save your profile to keep it.');
   };
 
   $('gp-save').onclick = (e) => busy(e.currentTarget, async () => {
     const callsign = ($('gp-callsign').value || (hooks.getCallsign && hooks.getCallsign()) || '').trim();
     if (!callsign) throw new Error('Enter a 2–16 character callsign.');
     $('gp-callsign').value = callsign;
-    msg(`Broadcasting SetProfile transaction to ${getActiveNetwork().chainId}…`);
+    msg('Saving your profile…');
     await saveProfileOnChain({ callsign, color: pickColor, primary: $('gp-primary').value, secondary: $('gp-secondary').value });
     await refreshWalletStatus();
     await adoptProfile();
-    msg('Profile & callsign registered on Gno.land ✓');
+    msg('Profile saved ✓');
     loadBoards(true);
   });
 
@@ -332,9 +380,9 @@ export function initGnoUi(hooks) {
     $('gp-lookup-btn').onclick = (e) => busy(e.currentTarget, async () => {
       const q = $('gp-lookup-in').value.trim();
       if (!q) return;
-      $('gp-lookup-out').textContent = 'Querying realm…';
+      $('gp-lookup-out').textContent = 'Looking…';
       const addr = await resolveCallsignOnChain(q);
-      if (!addr) { $('gp-lookup-out').textContent = `Callsign "${q}" is available (unclaimed)!`; return; }
+      if (!addr) { $('gp-lookup-out').textContent = `“${q}” is free. You can claim it.`; return; }
       const prof = await fetchProfile(addr);
       const clanStr = prof.clan ? `[${prof.clan}] ` : '';
       $('gp-lookup-out').textContent = `${clanStr}${prof.callsign} → ${shortAddr(addr)} · ${prof.tier} ${prof.rating} ELO · ${prof.wins}W/${prof.matches}M · ${prof.badges.length} trophies`;
@@ -349,7 +397,7 @@ export function initGnoUi(hooks) {
       if (tag.length < 2 || tag.length > 5) throw new Error('Clan tag must be 2–5 letters or digits.');
       if (name.length < 2 || name.length > 24) throw new Error('Clan name must be 2–24 characters.');
       $('gc-tag').value = tag;
-      msg(`Registering clan [${tag}] on-chain…`);
+      msg(`Starting clan [${tag}]…`);
       await createClanOnChain({ tag, name });
       msg(`Clan [${tag}] created ✓`);
       loadBoards(true);
@@ -398,9 +446,10 @@ export function initGnoUi(hooks) {
     if (hooks.setRoom) hooks.setRoom(room);
     const maxPlayers = $('wg-max') ? (+$('wg-max').value || 2) : 2;
     const stakeGnot = +$('wg-stake').value || 1;
-    msg(`Escrowing ${stakeGnot} GNOT for room ${room}…`);
+    if (!confirm(`Put ${stakeGnot} GNOT from your wallet into room ${room}?`)) return;
+    msg(`Opening room ${room}…`);
     await createWagerRoomOnChain({ roomCode: room, map: sel.map, mode: sel.mode, maxPlayers, stakeGnot });
-    msg(`Wager room ${room} live on-chain ✓ Click Play room → below to enter!`);
+    msg(`Room ${room} is open ✓ Share the code, then tap Play room.`);
     loadBoards(true);
   });
 
@@ -410,9 +459,10 @@ export function initGnoUi(hooks) {
       if (hooks.launchOnline) hooks.launchOnline(b.dataset.room, b.dataset.map, b.dataset.mode);
       return;
     }
+    if (b.dataset.wg === 'join' && !confirm(`Put ${formatGnot(+b.dataset.stake)} from your wallet into room ${b.dataset.room}?`)) return;
     busy(b, async () => {
       const id = +b.dataset.id;
-      msg(`Broadcasting wager transaction to ${getActiveNetwork().chainId}…`);
+      msg('Sending…');
       if (b.dataset.wg === 'join') {
         await joinWagerRoomOnChain({ wagerId: id, stakeUgnot: +b.dataset.stake });
         if (b.dataset.room && hooks.setRoom) hooks.setRoom(b.dataset.room);
@@ -421,7 +471,7 @@ export function initGnoUi(hooks) {
       } else {
         await cancelWagerRoomOnChain({ wagerId: id });
       }
-      msg('Wager room updated on-chain ✓');
+      msg('Done ✓');
       loadBoards(true);
     });
   };
@@ -432,13 +482,15 @@ export function initGnoUi(hooks) {
       const cur = hooks.getSelection().room;
       if (cur) $('wg-room').value = cur;
     }
+    go('home');
     paintWallet();
     loadBoards(false);
   });
-  document.querySelectorAll('.gno-subtab').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.gno-subtab').forEach(x => x.classList.toggle('on', x === b));
-    document.querySelectorAll('.gno-pane').forEach(x => x.classList.toggle('on', x.id === 'gsub-' + b.dataset.gsub));
-  }));
+  document.querySelectorAll('.gno-subtab').forEach(b => b.addEventListener('click', () => go(b.dataset.gsub)));
+  document.querySelectorAll('.gseg').forEach(g => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('gw-seed-in').value = ''; inside(g.closest('.gno-pane'), b.dataset.gin); } }));
+  $('gno-back').onclick = () => go('home');
+  $('gh-next').onclick = () => { if (next) next(); };
+  go('home');
 
   paintWallet();
   loadBoards(false);
@@ -450,11 +502,11 @@ export function initGnoUi(hooks) {
       const live = await probeMainnetLive();
       if (live) await switchNetwork('gnoland-1').catch(() => { });
     }
-    await autoReconnectWallet();
+    await autoReconnectWallet(); ready = true;
     if (getWalletState().connected) await adoptProfile();
     paintWallet();
     loadBoards(true);
-  })().catch(() => { });
+  })().catch(() => { }).finally(() => { ready = true; paintHome(); });
 
   // ---- called by the game when a round/match ends
   return {
@@ -472,10 +524,10 @@ export function initGnoUi(hooks) {
         const q = getQueue();
         q.push(res);
         setQueue(q);
-        say('Match saved to Gno.land queue (fund Guest Wallet to sync on-chain)', '#2a6fdb');
+        say('Match kept for later. Add GNOT to your wallet to save it to your rank', '#2a6fdb');
         return;
       }
-      say(`Recording match on Gno.land (${net.chainId})…`, '#2a6fdb');
+      say('Saving your match to Gno.land…', '#2a6fdb');
       try {
         const out = await recordMatchOnChain(res);
         let bountyMsg = '';
@@ -486,7 +538,7 @@ export function initGnoUi(hooks) {
           }
         } catch { }
         const p = getWalletState().profile;
-        say(`Recorded on-chain ✓ ${p ? p.tier + ' ' + p.rating + ' ELO' : ''}${bountyMsg}`, '#23824a');
+        say(`Match saved ✓ ${p ? p.tier + ' ' + p.rating + ' ELO' : ''}${bountyMsg}`, '#23824a');
         await adoptProfile();
         paintWallet();
         loadBoards(true);
@@ -494,7 +546,7 @@ export function initGnoUi(hooks) {
         const q = getQueue();
         q.push(res);
         setQueue(q);
-        say('Queued match for retry: ' + String(e.message || e).slice(0, 60), '#d97706');
+        say('Could not save this match yet. It is kept to try again', '#d97706');
       }
     },
   };

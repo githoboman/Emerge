@@ -8,6 +8,8 @@ export const GAME_PACE = 0.9;
 // characters are drawn this much bigger in a match, and their shot hitboxes grow with them, so the body
 // you see is the body you hit. Movement (PLAYER below) keeps its own collision box and is not affected.
 export const CHAR_SCALE = 1.3;
+// and this much broader in the body, arms and legs (hitboxes too, so a solid-looking body is a solid target)
+export const CHAR_BULK = 1.12;
 
 export const PLAYER = {
   radius: 0.38,          // half-width of player box
@@ -58,7 +60,7 @@ export const WEAPONS = {
   },
   sniper: {
     id: 'sniper', name: 'LR-7 Longbolt', kind: 'primary', auto: false, bolt: true, scope: true,
-    interval: 0.55, damage: 80, headMul: 2.5, falloffStart: 999, falloffEnd: 1000, minDamage: 80,
+    interval: 0.95, damage: 80, headMul: 2.5, falloffStart: 999, falloffEnd: 1000, minDamage: 80,
     mag: 5, reload: 2.2, spreadHip: 0.085, spreadAds: 0.0004, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.03, recoilYaw: 0.004, adsFov: 0.27, moveSpread: 0.022, airSpread: 0.09, speedMul: 0.93,
   },
@@ -83,7 +85,7 @@ export const WEAPONS = {
   },
   hcannon: {
     id: 'hcannon', name: 'Hammer .50', kind: 'secondary', auto: false, heavy: true,
-    interval: 0.36, damage: 54, headMul: 2.3, falloffStart: 20, falloffEnd: 45, minDamage: 36,
+    interval: 0.4, damage: 45, headMul: 2.25, falloffStart: 16, falloffEnd: 40, minDamage: 28,
     mag: 7, reload: 1.55, spreadHip: 0.014, spreadAds: 0.0015, bloomPerShot: 0.024, bloomMax: 0.05,
     recoilPitch: 0.032, recoilYaw: 0.006, adsFov: 0.82, moveSpread: 0.03, airSpread: 0.06, speedMul: 0.97,
   },
@@ -98,16 +100,16 @@ export const WEAPONS = {
   // belt-fed feel: a huge drum, slow feet, and it settles the longer you hold it
   lmg: {
     id: 'lmg', name: 'Bramble MG', kind: 'primary', auto: true,
-    interval: 0.082, damage: 21, headMul: 1.5, falloffStart: 32, falloffEnd: 60, minDamage: 14,
-    mag: 70, reload: 3.4, spreadHip: 0.03, spreadAds: 0.006, bloomPerShot: -0.004, bloomMax: 0, bloomMin: -0.016,
+    interval: 0.105, damage: 20, headMul: 1.5, falloffStart: 30, falloffEnd: 60, minDamage: 13,
+    mag: 60, reload: 3.4, spreadHip: 0.03, spreadAds: 0.006, bloomPerShot: -0.004, bloomMax: 0, bloomMin: -0.016,
     recoilPitch: 0.0046, recoilYaw: 0.0026, adsFov: 0.78, moveSpread: 0.035, airSpread: 0.07, speedMul: 0.88,
     pattern: true, patternScale: 0.8, sprayReset: 0.4, fx: { kind: 'tracer', color: '#ff9d3c', hot: true },
   },
-  // one bright beam that goes through everyone in line
+  // one bright beam that goes through everyone in line, weaker after each body: always two hits, never one
   rail: {
-    id: 'rail', name: 'Comet Rail', kind: 'primary', auto: false, pierce: true, heavy: true,
-    interval: 1.05, damage: 70, headMul: 1.9, falloffStart: 999, falloffEnd: 1000, minDamage: 70,
-    mag: 4, reload: 2.3, spreadHip: 0.02, spreadAds: 0.0008, bloomPerShot: 0, bloomMax: 0,
+    id: 'rail', name: 'Comet Rail', kind: 'primary', auto: false, pierce: 0.65, heavy: true,
+    interval: 1.2, damage: 60, headMul: 1.5, falloffStart: 45, falloffEnd: 90, minDamage: 50,
+    mag: 4, reload: 2.5, spreadHip: 0.05, spreadAds: 0.0008, bloomPerShot: 0, bloomMax: 0,
     recoilPitch: 0.034, recoilYaw: 0.005, adsFov: 0.55, moveSpread: 0.02, airSpread: 0.05, speedMul: 0.95,
     fx: { kind: 'beam', color: '#c18bff' },
   },

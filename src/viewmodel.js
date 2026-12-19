@@ -405,7 +405,7 @@ function buildRail(P) {
   for (let i = 0; i < 6; i++) { const z = -0.24 - i * 0.11; const t = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0075, 8, 20), i % 2 ? P.metal : P.ray); t.scale.y = 1.25; t.position.set(0, 0.03, z); g.add(t); }
   cylZ(g, 0.0075, 0.7, P.ray, 0, 0.03, -0.53, 8); box(g, 0.05, 0.1, 0.05, P.poly, 0, 0.03, -0.88); box(g, 0.053, 0.014, 0.054, P.accent, 0, 0.03, -0.88);
   box(g, 0.066, 0.05, 0.2, P.cream, 0, -0.034, -0.34);
-  reflex(g, P, 0.122, -0.02, P.ray); for (const s of [-1, 1]) box(g, 0.005, 0.03, 0.02, P.ray, s * 0.029, 0.122, -0.02);
+  box(g, 0.03, 0.03, 0.05, P.poly, 0, 0.083, 0.07); reflex(g, P, 0.146, 0.07, P.ray);   // high and close, so the target shows over the rails
   const mag = new THREE.Group(); g.add(mag);
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.11, 14), P.poly); cell.position.set(0, -0.07, -0.11); mag.add(cell); const core = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), P.ray); core.position.set(0, -0.07, -0.11); mag.add(core); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.016, 14), P.accent); cap.position.set(0, -0.13, -0.11); mag.add(cap);
   box(g, 0.046, 0.11, 0.052, P.poly, 0, -0.08, 0.09, -0.3); box(g, 0.008, 0.006, 0.07, P.metal, 0, -0.044, 0.03); box(g, 0.006, 0.022, 0.008, P.metal, 0, -0.032, 0.04, -0.2);
@@ -413,7 +413,7 @@ function buildRail(P) {
   screws(g, P, 0.038, [[0.03, 0.14], [0.03, -0.14]]);
   const charge = box(g, 0.03, 0.014, 0.03, P.grey, -0.046, 0.05, -0.05); charge.userData.keep = true;
   return { g, muzzle: spot(g, 0, 0.03, -0.93), eject: spot(g, 0.04, 0.05, 0), noShell: true, mag, charge, left: hands(g, P, [0, -0.085, 0.095], [0, -0.07, -0.35]), slide: null,
-    hip: new THREE.Vector3(0.15, -0.13, -0.36), ads: new THREE.Vector3(0, -0.0781, -0.25), scale: 0.64 };
+    hip: new THREE.Vector3(0.15, -0.13, -0.36), ads: new THREE.Vector3(0, -0.0934, -0.25), scale: 0.64 };
 }
 
 // ------------------------------------------------------------------ Firefly: little machine pistol with a jar of light for a magazine

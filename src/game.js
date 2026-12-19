@@ -1,6 +1,6 @@
 // Core game: players, combat, projectiles, match flow, networking glue and rendering.
 import * as THREE from 'three';
-import { SIM_DT, GAME_PACE, CHAR_SCALE, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
+import { SIM_DT, GAME_PACE, CHAR_SCALE, CHAR_BULK, PLAYER, MOVE, WEAPONS, GRENADE, BLINK, MATCH, STREAKS, COLORS, KNIFE, PRIMARIES, SECONDARIES, GUNS, DEFAULT_LOADOUT, PLANT } from './config.js';
 import { World, rayBox } from './physics.js';
 import { buildMap, PLANT_MAPS, ZONE_MAPS } from './maps/index.js';
 import { Interactions, PICKUPS, AMP, JET, puffDefs } from './interact.js';
@@ -519,6 +519,19 @@ export class Game {
     if (this.teams) this._balanceTeams();
   }
 
+  // Matches for people only: practice bots keep you company until somebody real arrives, then they leave and the
+  // match starts from zero. Everyone keeps track, so whoever takes over as host carries on correctly.
+  humans() { let n = 0; for (const p of this.players.values()) if (!p.isBot) n++; return n; }
+  _peopleOnly() {
+    const versus = this.humans() > 1; if (versus === !!this.versus) return; this.versus = versus;
+    if (!this.isHost) return;
+    this.setBotCount(versus ? 0 : this.opts.bots);
+    if (versus) { this.applyMatchSettings(this.mapId, this.mode, true, { ...this.rules }); this.hud.feedText('A real player is here. Scores start from zero', '#ffd60a'); }
+    else { this._sendMatch(); this.hud.feedText('Practice bots are back until someone joins', '#aaa'); }
+  }
+  // a public match takes so many people; the host turns away whoever comes after that
+  _full(from) { if (!this.opts.cap || !this.isHost || this.players.has(from) || this.humans() < this.opts.cap) return false; this.net.send('full', {}, from); return true; }
+
   setBotCount(n) { this.botCount = n; this._ensureBots(); }
   setDifficulty(d) { this.difficulty = d; for (const b of this.bots) b.setDifficulty(d); if (this.net && this.isHost) this._sendMatch(); }
 
@@ -623,8 +636,9 @@ export class Game {
         this.effects.hole(pout, l.normal.map(v => -v), n > 1 ? 0.6 : 0.9);
         if (n === 1) this.effects.burst(pout, 4, '#d8c49a', 2.2, 0.4, r.d, 8, 0.05);
       }
-      for (const x of r.line) {
-        const at = [0, 1, 2].map(k => eye[k] + d[k] * x.t); let keep = 1; for (const l of r.layers) if (l.tIn < x.t) keep *= l.keep;
+      r.line.sort((a, b) => a.t - b.t);
+      for (const [i, x] of r.line.entries()) {
+        const at = [0, 1, 2].map(k => eye[k] + d[k] * x.t); let keep = W.pierce ** i * (1 - (1 - W.minDamage / W.damage) * Math.max(0, Math.min(1, (x.t - W.falloffStart) / (W.falloffEnd - W.falloffStart)))); for (const l of r.layers) if (l.tIn < x.t) keep *= l.keep;
         hits.set(x.target, { dmg: W.damage * keep * (x.head ? W.headMul : 1), head: x.head, point: at });
       }
       if (r.target && !W.pierce) {
@@ -681,7 +695,7 @@ export class Game {
     const pos = this.posOf(o), c = this.crouchOf(o);
     // the drawn character is CHAR_SCALE bigger than the movement box, so the shot boxes are too
     const S = CHAR_SCALE, h = (c ? PLAYER.crouchHeight : PLAYER.height) * S;
-    const r = PLAYER.radius * S, headH = 0.46 * S, hr = 0.24 * S;
+    const r = PLAYER.radius * S * (1 + (CHAR_BULK - 1) * 0.75), headH = 0.46 * S, hr = 0.24 * S * 1.1;
     return {
       body: [[pos[0] - r, pos[1], pos[2] - r], [pos[0] + r, pos[1] + h - headH, pos[2] + r]],
       head: [[pos[0] - hr, pos[1] + h - headH, pos[2] - hr], [pos[0] + hr, pos[1] + h + 0.02, pos[2] + hr]],
@@ -1142,8 +1156,9 @@ export class Game {
       if (id === this.hostId) this._hostLost();
       if (this.isHost && this.teams) this._balanceTeams();
     });
+    net.on('full', (d, from) => { if (from === this.hostId && this.onKicked) this.onKicked('That match just filled up. Find another one.'); });
     net.on('hello', (d, from) => {
-      if (this.kicked.has(from)) return;
+      if (this.kicked.has(from) || this._full(from)) return;
       let p = this.players.get(from);
       if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, char: d.h, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
       else if (p.name !== d.n || p.color !== d.c) { p.name = d.n; p.color = d.c; p.avatar.setName(d.n, d.c); }
@@ -1151,7 +1166,7 @@ export class Game {
       p.lastSeen = now();
     });
     net.on('st', (d, from) => {
-      if (this.kicked.has(from)) return;
+      if (this.kicked.has(from) || (this.opts.cap && this.isHost && !this.players.has(from) && this.humans() >= this.opts.cap)) return;
       let p = this.players.get(from);
       if (!p) p = this.addPlayer(from, { name: '...', color: '#ccc', owner: from });
       this._pushSnap(p, d);
@@ -1662,6 +1677,7 @@ export class Game {
       }
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
+      if (this.opts.realOnly) this._peopleOnly();
       if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char }); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }

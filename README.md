@@ -5,17 +5,17 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 - **Play in Browser:** https://playemerge.xyz
 - **Live Gno.land Mainnet (`gnoland-1`):** https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
 - **Live Gno.land Testnet (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
-- **Download Android App:** **[emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** (direct download · 4.0 MB signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.3.2.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.2.apk)** (direct download · 4.0 MB signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.3.1-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.3.2-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
 - **Movement:** bunny hopping, air strafing, double jump, slides, jump pads
-- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), Hornet SMG, Breacher-8 pump shotgun, LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm, Hammer .50 heavy pistol and the Arc Knife (one hit kills). Newer arrivals: the Volt Carbine (its bolt jumps to a second enemy), the Bramble MG (70 rounds, settles the longer you fire), the Comet Rail (one slow shot through everyone in line) and the Firefly sidearm. Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
+- **Weapons:** VX-9 rifle (auto, red-dot sight, spray pattern), Hornet SMG, Breacher-8 pump shotgun, LR-7 Longbolt sniper (bolt-action, scoped; a scoped headshot kills), K-12 sidearm, Hammer .50 heavy pistol and the Arc Knife (one hit kills). Newer arrivals: the Volt Carbine (its bolt jumps to a second enemy), the Bramble MG (60 rounds, settles the longer you fire), the Comet Rail (one slow beam through everyone in line, weaker after each body) and the Firefly sidearm. Includes bullet holes, headshots, and animated reloads, bolt cycling and slashes
 - **Utility:** frag grenades (with knockback) and a blink disc you throw and then teleport to
 - **Jetpack:** a pickup on the four outdoor maps. Hold jump in the air to fly for about 4.5 seconds of fuel; it stops climbing about 9 m above the ground, and the pack is gone after 20 seconds either way
 - **Opening story:** a 20-second scene drawn live with the game's own characters. It plays once and can be skipped; **Settings → Watch the story** plays it again
@@ -158,11 +158,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** (4.0 MB, signed release APK — click to download automatically)
+- **Direct Download:** **[Download emerge-v2.3.2.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.2.apk)** (4.0 MB, signed release APK — click to download automatically)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.3.2.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.2.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -224,6 +224,12 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
   - Easy bots run at 74% speed, react slower and chase less.
   - Grass is short on every device, so it never hides a player.
   - A new app icon and splash screen, drawn from the game's own fox.
+- **Update 2.3.2:**
+  - **Online play:** Play → Online has four sections. **Match** finds real opponents: 1 v 1 (first to 10), real players only, or players plus bots. **Players** lists who is around, to join or invite. **Room** is for friends with a code, and private rooms never show theirs. **Settings** covers match size, which modes to look for, and who can see or invite you. Practice bots leave and scores reset when the first real player arrives.
+  - **Gno.land pages:** a simple home with your next step, and a page each for Profile, Ranks, Clans, Trophies, Wagers and Wallet.
+  - **Maple Court:** counters, workbenches and patio tables moved clear of the back doors at both team starts.
+  - **Characters:** a little broader, with hitboxes to match.
+  - **Gun balance:** Comet Rail takes two hits at any range, weakens through each body, is poor from the hip and has a clearer sight. Hammer .50 needs three body shots, Bramble MG fires slower with 60 rounds, and the Longbolt cycles slower.
 - **Update 2.3.1:**
   - Doorways, arches and low ceilings on every map were raised so the bigger characters fit under them (`raiseHeadroom` in `src/maps/stretch.js`; check with `node test/headroom.mjs`). The Sandpit's castle walkways sit higher too.
   - No white flash when the app opens: a branded loading screen shows from the first frame.

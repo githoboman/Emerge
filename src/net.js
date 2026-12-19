@@ -63,7 +63,7 @@ const STRATEGIES = [
   ['mqtt', () => import('@trystero-p2p/mqtt')],
   ['torrent', () => import('@trystero-p2p/torrent')],
 ];
-const RELAY_BROKERS = [
+export const RELAY_BROKERS = [
   'wss://public:public@public.cloud.shiftr.io',      // 443
   'wss://mqtt.eclipseprojects.io:443/mqtt',          // 443
   'wss://broker.emqx.io:8084/mqtt',

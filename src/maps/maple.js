@@ -35,7 +35,7 @@ export function build(world, scene) {
     B.box([X0 + W, F2, -18.25], [-0.5, F2 + 1.0, -18.12], 'trim');
     wall('z', 1.9, 2.1, Z0 + W, Z1 - W, F1, F2 - 0.2, [[-16.2, -14.6, F1, 2.45]], 'interior', null);
     wall('x', -15.6, -15.4, 0.5, X1 - W, F2, ROOF - 0.2, [[2.2, 3.6, F2, F2 + 2.3]], 'interior', null);
-    B.box([3, F1, -19.6], [5.6, F1 + 1.0, -18.7], 'wood');            // kitchen counter
+    B.box([4.75, F1, -19.65], [5.65, F1 + 1.0, -17.2], 'wood');         // kitchen counter, along the side wall: the back door stays clear
     B.box([-4.5, F1, -13.3], [-2.3, F1 + 0.8, -12.5], 'carBlue');     // couch
     B.box([-1.6, F1, -16.2], [0.4, F1 + 0.85, -15.0], 'wood');        // dining table
     B.box([3.5, F2, -14.6], [5.7, F2 + 0.7, -12.2], 'white');         // bed
@@ -73,7 +73,7 @@ export function build(world, scene) {
     K.pad([-0.9, 0, -24.1], [0.9, 0.35, -22.3], [0, 17.4, 3.4]);
     B.visual([-1.1, 0, -24.3], [1.1, 0.3, -24.1], 'dark'); B.visual([-1.1, 0, -22.3], [1.1, 0.3, -22.1], 'dark');
     // patio
-    B.box([3, 0, -24.5], [4.6, 0.85, -23.3], 'wood');
+    B.box([5.2, 0, -23.1], [6.8, 0.85, -21.9], 'wood');               // beside the run to the back door, not across it
     B.box([-4.5, 0, -24], [-3.8, 1.0, -23.3], 'dark');
 
     // ---- garage (west of the house) with hoop
@@ -86,7 +86,7 @@ export function build(world, scene) {
     B.visual([-16.2, 0.9, -19.65], [-14, 2.2, -19.55], 'dark');          // pegboard
     B.visual([-11.6, 0, -16.6], [-10.5, 1.9, -14.4], 'steel');           // shelving
     B.box([-17, 3.4, -20], [-10, 3.7, -19.8], 'trim'); B.box([-17, 3.4, -12.2], [-10, 3.7, -12], 'trim');
-    B.box([-16.4, 0, -19.4], [-13.8, 1.0, -18.7], 'wood');           // workbench
+    B.box([-16.6, 0, -19.4], [-14.9, 1.0, -18.7], 'wood');           // workbench, clear of the back door
     B.box([-12.2, 0, -18.5], [-10.8, 1.2, -17.1], 'crate');
     B.box([-18.3, 0, -16], [-17, 1.1, -14.7], 'crate');                // climb to garage roof
     B.box([-18.3, 0, -17.4], [-17, 2.2, -16], 'crate');
@@ -129,8 +129,8 @@ export function build(world, scene) {
     B.visual([-15.1, 0.95, -21.3], [-13.9, 2.0, -21.27], 'cloth'); B.visual([-12.7, 1.15, -21.3], [-11.4, 2.0, -21.27], stripe);
     // patio: grill lid, chairs, umbrella
     B.visual([-4.6, 1.0, -24.1], [-3.7, 1.25, -23.2], 'dark'); B.visual([-4.25, 1.25, -23.75], [-4.05, 1.6, -23.55], 'steel');
-    for (const z of [-25.1, -22.7]) B.visual([3.4, 0, z], [4.2, 0.5, z + 0.6], 'cloth');
-    B.visual([3.75, 0.85, -23.95], [3.85, 2.3, -23.85], 'steel'); B.visual([2.6, 2.3, -25.1], [5.0, 2.4, -22.7], stripe);
+    for (const z of [-23.7, -21.3]) B.visual([5.6, 0, z], [6.4, 0.5, z + 0.6], 'cloth');
+    B.visual([5.95, 0.85, -22.55], [6.05, 2.3, -22.45], 'steel'); B.visual([4.8, 2.3, -23.7], [7.2, 2.4, -21.3], stripe);
     B.box([20, 0, -26.8], [24.5, 2.6, -23.3], 'wood');                  // shed
     B.box([19.8, 2.6, -27], [24.7, 2.8, -23.1], 'roof');
     B.visual([21.6, 0, -23.32], [22.9, 2.1, -23.25], 'dark');

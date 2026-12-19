@@ -67,7 +67,7 @@ html, body { background: #24123d; }
 
         <div class="play-subbar" role="tablist">
           <button type="button" class="play-sub on" data-psub="solo">With bots</button>
-          <button type="button" class="play-sub" data-psub="online">With friends</button>
+          <button type="button" class="play-sub" data-psub="find">Online <i id="on-badge" hidden></i></button>
         </div>
         <div class="play-pane on" id="psub-solo">
           <div class="two">
@@ -82,14 +82,39 @@ html, body { background: #24123d; }
           </div>
           <button id="play-bots" class="go">Play</button>
         </div>
-        <div class="play-pane" id="psub-online">
-          <div class="field">
-            <label for="room">Room code</label>
-            <input id="room" maxlength="12" placeholder="Leave empty for a new room" autocomplete="off" spellcheck="false">
+        <div class="play-pane" id="psub-find">
+          <div class="seg online-seg" id="online-seg"><button type="button" data-oin="match" class="on">Match</button><button type="button" data-oin="people">Players</button><button type="button" data-oin="room">Room</button><button type="button" data-oin="set">Settings</button></div>
+          <div class="oin on" data-oin="match">
+            <div class="vs-row" id="vs-row" role="radiogroup" aria-label="Who to play against">
+              <button type="button" role="radio" data-k="duel"><b>1 v 1</b><small>One real player. First to 10</small></button>
+              <button type="button" role="radio" data-k="real"><b>Real players</b><small>Everyone is a person</small></button>
+              <button type="button" role="radio" data-k="mixed"><b>Players + bots</b><small>Bots fill the gaps</small></button>
+            </div>
+            <p class="hint" id="vs-note"></p>
+            <div class="on-live"><i id="on-dot"></i><span id="on-count">Looking for players…</span></div>
+            <button id="play-find" class="go">Find a match</button>
           </div>
-          <p class="hint" id="room-hint">Share the code and your friends land in this match.</p>
-          <button id="play-online" class="go">Create or join</button>
-          <p id="status" class="hint"></p>
+          <div class="oin" data-oin="people">
+            <input id="on-search" type="search" maxlength="16" placeholder="Search a callsign" aria-label="Search a callsign" autocomplete="off" spellcheck="false" hidden>
+            <div id="on-list" class="on-list" aria-label="Players online"></div>
+          </div>
+          <div class="oin" data-oin="room">
+            <div class="field">
+              <label for="room">Room code</label>
+              <input id="room" maxlength="12" placeholder="Leave empty for a new room" autocomplete="off" spellcheck="false">
+            </div>
+            <p class="hint" id="room-hint">Share the code and your friends land in this match.</p>
+            <label class="chk"><input id="room-real" type="checkbox"><span>No bots, only people</span></label>
+            <label class="chk"><input id="room-public" type="checkbox"><span>Anyone online can join too</span></label>
+            <button id="play-online" class="go">Create or join</button>
+          </div>
+          <div class="oin" data-oin="set">
+            <div class="field"><span class="lbl">Most people in a match</span><div class="seg" id="size-seg"><button type="button" data-n="4">4</button><button type="button" data-n="6">6</button><button type="button" data-n="8">8</button></div></div>
+            <div class="field"><span class="lbl">Matches to look for</span><div class="seg" id="want-seg"><button type="button" data-w="any">Any mode</button><button type="button" data-w="mine">Only my mode</button></div></div>
+            <label class="chk"><input id="on-show" type="checkbox"><span>Show me to other players</span></label>
+            <label class="chk"><input id="on-inv" type="checkbox"><span>Let players invite me</span></label>
+          </div>
+          <p id="status" class="hint" role="status"></p>
         </div>
       </section>
     </div>
@@ -108,119 +133,126 @@ html, body { background: #24123d; }
     </div>
 
     <div class="tab-body card subview gno-shell" id="tab-gno">
-      <div class="gno-overview" id="gno-overview">Onyx-1 realm · Loading live stats…</div>
-      <div class="gno-bounty" id="gno-bounty-banner"><b>Daily Arena Bounty</b><span>Loading today&#39;s on-chain objective…</span></div>
-      <div class="gno-subbar">
-        <button type="button" class="gno-subtab on" data-gsub="wallet">Wallet</button>
-        <button type="button" class="gno-subtab" data-gsub="profile">Profile</button>
-        <button type="button" class="gno-subtab" data-gsub="clans">Clans</button>
-        <button type="button" class="gno-subtab" data-gsub="board">Leaderboard</button>
-        <button type="button" class="gno-subtab" data-gsub="trophies">Trophies</button>
-        <button type="button" class="gno-subtab" data-gsub="wagers">Wagers</button>
-      </div>
-      <p id="gno-msg" class="hint gno-toast"></p>
+      <header class="gno-top"><button type="button" class="btn sm ghost" id="gno-back" hidden>‹ Back</button><div><h2 id="gno-title"></h2><p id="gno-about"></p></div></header>
+      <p id="gno-msg" class="hint gno-toast" role="status"></p>
 
-      <div class="gno-pane on" id="gsub-wallet">
-        <div class="gno-box">
-          <div class="gno-pane-head">
-            <span class="lbl">Auto Guest Wallet · No extension required on mobile APK</span>
-            <select id="gno-net" style="width:auto;min-width:170px;padding:6px 10px;font-size:12.5px">
-              <option value="onyx-1">Onyx Testnet (v3)</option>
-              <option value="gnoland-1">Gno.land Mainnet (gnoland-1)</option>
-            </select>
+      <div class="gno-pane on" id="gsub-home">
+        <div class="gno-home">
+          <section class="gh-me"><i id="gh-dot"></i><div><b id="gh-name">Player</b><span id="gh-line">Checking your account…</span></div><button type="button" class="btn go-gno" id="gh-next" hidden></button></section>
+          <div class="gno-bounty" id="gno-bounty-banner"><b>Daily Bounty</b><span>Loading…</span></div>
+          <div class="gno-tiles">
+            <button type="button" class="gno-subtab" data-gsub="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></g></svg><b>Profile</b><span id="gh-profile">Own your name and colour</span></button>
+            <button type="button" class="gno-subtab" data-gsub="board"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7h5v7M9.5 21V5h5v16M15 21V11h5v10M2 21h20"/></g></svg><b>Ranks</b><span id="gh-board">See who is on top</span></button>
+            <button type="button" class="gno-subtab" data-gsub="clans"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18M5 4h13l-3 4 3 4H5"/></g></svg><b>Clans</b><span id="gh-clans">Team up under one tag</span></button>
+            <button type="button" class="gno-subtab" data-gsub="trophies"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H3c0 4 2 5 4 5M17 5h4c0 4-2 5-4 5M12 14v6M8 21h8"/></g></svg><b>Trophies</b><span id="gh-trophies">Win new colours</span></button>
+            <button type="button" class="gno-subtab" data-gsub="wagers"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12v6c0 1.700 3.600 3 8 3s8-1.300 8-3v-6"/></g></svg><b>Wagers</b><span id="gh-wagers">Play for GNOT</span></button>
+            <button type="button" class="gno-subtab" data-gsub="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2.5"/><path d="M3 9l12-5v2M16 13h1"/></g></svg><b>Wallet</b><span id="gh-wallet">Address, balance, backup</span></button>
           </div>
-          <div id="gw-status" class="mono gno-statbox">Initializing local player wallet…</div>
-          <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">Guest Wallet</button><button type="button" class="btn sm" id="gw-adena">Adena</button><button type="button" class="btn sm ghost" id="gw-off">Disconnect</button></div>
-          <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-copy">Copy address</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">Faucet ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">Refresh</button><button type="button" class="btn sm ghost" id="gw-seed-btn">Seed phrase</button></div>
-          <div id="gw-seed-box" class="gno-seed" hidden>
-            <input id="gw-seed-in" placeholder="Paste 12/24-word mnemonic to import, or reveal yours" autocomplete="off" spellcheck="false">
-            <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-seed-import">Import seed</button><button type="button" class="btn sm ghost" id="gw-seed-show">Reveal current seed</button></div>
-          </div>
-          <div class="checks"><label class="chk"><input id="gw-auto" type="checkbox"><span>Auto-submit finished matches (queues if unfunded)</span></label></div>
-          <button type="button" class="btn sm go-gno" id="gw-sync" hidden>Sync queued matches on-chain</button>
+          <div class="gno-overview" id="gno-overview">Loading live numbers…</div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-profile">
         <div class="gno-box">
-          <div class="lbl">On-chain callsign, colour &amp; default loadout</div>
-          <input id="gp-callsign" maxlength="16" placeholder="Choose callsign (2–16 chars)" autocomplete="off" spellcheck="false">
-          <div class="gno-row"><select id="gp-primary"><option value="rifle">VX-9 Rifle</option><option value="smg">Hornet SMG</option><option value="shotgun">Breacher-8</option><option value="sniper">LR-7 Longbolt</option></select><select id="gp-secondary"><option value="pistol">K-12 Sidearm</option><option value="hcannon">Hammer .50</option></select></div>
-          <span class="lbl" style="margin-top:4px">Skin colour (6 trophy skins unlock via achievements)</span>
-          <div id="gp-swatches" class="gp-swatches"></div>
-          <button type="button" class="btn sm go-gno" id="gp-save">Save profile on-chain</button>
-          <div class="gno-lookup">
-            <span class="lbl">Callsign registry lookup</span>
-            <div class="gno-row"><input id="gp-lookup-in" maxlength="16" placeholder="Search callsign (e.g. Vault12)" autocomplete="off" spellcheck="false"><button type="button" class="btn sm ghost" id="gp-lookup-btn" style="flex:0 0 auto">Lookup</button></div>
-            <div id="gp-lookup-out" class="mono hint" style="margin:0"></div>
+          <div class="seg gseg"><button type="button" data-gin="mine" class="on">My profile</button><button type="button" data-gin="look">Find a player</button></div>
+          <div class="gin on" data-gin="mine">
+            <div class="field"><label for="gp-callsign">Callsign</label><input id="gp-callsign" maxlength="16" placeholder="2 to 16 characters" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><span class="lbl">Default guns</span><div class="gno-row"><select id="gp-primary"><option value="rifle">VX-9 Rifle</option><option value="smg">Hornet SMG</option><option value="shotgun">Breacher-8</option><option value="sniper">LR-7 Longbolt</option></select><select id="gp-secondary"><option value="pistol">K-12 Sidearm</option><option value="hcannon">Hammer .50</option></select></div></div>
+            <div class="field wide"><span class="lbl">Colour. Locked ones come with trophies</span><div id="gp-swatches" class="gp-swatches"></div></div>
+            <button type="button" class="btn go-gno" id="gp-save">Save profile</button>
+          </div>
+          <div class="gin" data-gin="look">
+            <div class="gno-row nowrap"><input id="gp-lookup-in" maxlength="16" placeholder="Callsign, e.g. Vault12" aria-label="Callsign to look up" autocomplete="off" spellcheck="false"><button type="button" class="btn sm go-gno" id="gp-lookup-btn">Look up</button></div>
+            <div id="gp-lookup-out" class="gno-statbox">See anyone’s rank, or check whether a callsign is free.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gno-pane" id="gsub-board">
+        <div class="gno-box">
+          <div class="seg gseg"><button type="button" data-gin="top" class="on">Top players</button><button type="button" data-gin="recent">Recent matches</button></div>
+          <div class="gin on" data-gin="top">
+            <div class="gno-row nowrap"><select id="lb-filter" aria-label="Which ranking to show">
+              <option value="">Everyone</option>
+              <option value="mode:br">Battle Royale</option>
+              <option value="mode:zones">Takeover</option>
+              <option value="mode:ffa">Free For All</option>
+              <option value="mode:tdm">Team Deathmatch</option>
+              <option value="mode:ctf">Capture the Flag</option>
+              <option value="mode:plant">Plant &amp; Defuse</option>
+              <option value="map:sandpit">The Sandpit</option>
+              <option value="map:garden">Garden</option>
+              <option value="map:desk">Desk</option>
+              <option value="map:maple">Maple Court</option>
+              <option value="map:sunstone">Sunstone</option>
+              <option value="map:drill">Drill Hall</option>
+              <option value="map:saltworks">Saltworks</option>
+            </select><button type="button" class="btn sm ghost" id="lb-reload">Reload</button></div>
+            <div id="lb-body" class="lb-body">Loading…</div>
+          </div>
+          <div class="gin" data-gin="recent">
+            <div id="lb-matches" class="lb-body">Loading…</div>
+            <a class="btn sm ghost" id="lb-web" target="_blank" rel="noopener">See it all on gno.land ↗</a>
           </div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-clans">
         <div class="gno-box">
-          <div class="lbl">On-chain Clans &amp; Squad Leaderboard ([TAG])</div>
-          <div id="gc-status" class="mono gno-statbox">Not in a clan yet. Create or join a 2–5 letter squad tag below!</div>
-          <div class="gno-row">
-            <input id="gc-tag" maxlength="5" placeholder="Tag (e.g. EMRG)" autocomplete="off" spellcheck="false" style="flex:0.65;text-transform:uppercase">
-            <input id="gc-name" maxlength="24" placeholder="Clan name (e.g. Toybox Raiders)" autocomplete="off" spellcheck="false" style="flex:1.4">
-            <button type="button" class="btn sm go-gno" id="gc-create" style="flex:0 0 auto">Create clan</button>
+          <div class="seg gseg"><button type="button" data-gin="top" class="on">Join a clan</button><button type="button" data-gin="new">Start a clan</button></div>
+          <div class="gin on" data-gin="top">
+            <div class="gno-row nowrap"><div id="gc-status" class="gno-statbox">You are not in a clan.</div><button type="button" class="btn sm ghost" id="gc-leave" hidden>Leave</button></div>
+            <div id="clans-body" class="lb-body">Loading…</div>
+            <div class="gno-row nowrap"><input id="gc-join-tag" maxlength="5" placeholder="Know the tag? Type it" aria-label="Clan tag to join" autocomplete="off" spellcheck="false"><button type="button" class="btn sm go-gno" id="gc-join">Join</button></div>
           </div>
-          <div class="gno-row">
-            <input id="gc-join-tag" maxlength="5" placeholder="Join by tag (e.g. EMRG)" autocomplete="off" spellcheck="false" style="flex:1;text-transform:uppercase">
-            <button type="button" class="btn sm" id="gc-join" style="flex:0 0 auto">Join</button>
-            <button type="button" class="btn sm ghost" id="gc-leave" style="flex:0 0 auto">Leave clan</button>
+          <div class="gin" data-gin="new">
+            <div class="field"><label for="gc-tag">Tag, shown before every member’s name</label><input id="gc-tag" maxlength="5" placeholder="2 to 5 letters" autocomplete="off" spellcheck="false"></div>
+            <div class="field"><label for="gc-name">Clan name</label><input id="gc-name" maxlength="24" placeholder="e.g. Toybox Raiders" autocomplete="off" spellcheck="false"></div>
+            <button type="button" class="btn go-gno" id="gc-create">Start clan</button>
           </div>
-          <span class="lbl" style="margin-top:2px">Top Clans (combined member ELO)</span>
-          <div id="clans-body" class="lb-body">Loading…</div>
-        </div>
-      </div>
-
-      <div class="gno-pane" id="gsub-board">
-        <div class="gno-box">
-          <div class="gno-pane-head">
-            <select id="lb-filter" style="width:auto;min-width:190px;padding:7px 10px;font-size:13px">
-              <option value="">Global Top 20</option>
-              <option value="mode:br">Mode · Battle Royale</option>
-              <option value="mode:zones">Mode · Takeover</option>
-              <option value="mode:ffa">Mode · Free For All</option>
-              <option value="mode:tdm">Mode · Team Deathmatch</option>
-              <option value="mode:ctf">Mode · Capture the Flag</option>
-              <option value="mode:plant">Mode · Plant &amp; Defuse</option>
-              <option value="map:sandpit">Arena · The Sandpit</option>
-              <option value="map:garden">Arena · Garden</option>
-              <option value="map:desk">Arena · Desk</option>
-              <option value="map:maple">Arena · Maple Court</option>
-              <option value="map:sunstone">Arena · Sunstone</option>
-              <option value="map:drill">Arena · Drill Hall</option>
-              <option value="map:saltworks">Arena · Saltworks</option>
-            </select>
-            <div class="gno-row"><button type="button" class="mini" id="lb-reload">Reload</button><a class="mini" id="lb-web" target="_blank" rel="noopener">gnoweb ↗</a></div>
-          </div>
-          <div id="lb-body" class="lb-body">Loading…</div>
-          <span class="lbl" style="margin-top:4px">Recent recorded matches</span>
-          <div id="lb-matches" class="lb-body">Loading…</div>
         </div>
       </div>
 
       <div class="gno-pane" id="gsub-trophies">
-        <div class="gno-box">
-          <div class="lbl" style="margin-bottom:4px">Achievement trophies (GRC721 · $EMTROPHY)</div>
-          <div id="tr-body" class="tr-body"></div>
-        </div>
+        <div class="gno-box"><div id="tr-body" class="tr-body"></div></div>
       </div>
 
       <div class="gno-pane" id="gsub-wagers">
         <div class="gno-box">
-          <div class="lbl" style="margin-bottom:2px">Create escrowed GNOT wager room</div>
-          <div class="gno-row">
-            <input id="wg-room" maxlength="12" placeholder="Room code (auto if empty)" autocomplete="off" spellcheck="false" style="flex:1.2">
-            <select id="wg-max" style="flex:0.8"><option value="2">1v1 (2 max)</option><option value="4">4 players</option><option value="6">6 players</option></select>
-            <input id="wg-stake" type="number" min="0.1" step="0.1" value="1" title="Stake in GNOT" style="flex:0.7">
+          <div class="seg gseg"><button type="button" data-gin="open" class="on">Open rooms</button><button type="button" data-gin="new">Start a room</button></div>
+          <div class="gin on" data-gin="open"><div id="wg-body" class="lb-body">Loading…</div></div>
+          <div class="gin" data-gin="new">
+            <div class="gno-row nowrap">
+              <div class="field"><label for="wg-stake">Each player puts in (GNOT)</label><input id="wg-stake" type="number" min="0.1" step="0.1" value="1"></div>
+              <div class="field"><label for="wg-max">Players</label><select id="wg-max"><option value="2">1 against 1</option><option value="4">Up to 4</option><option value="6">Up to 6</option></select></div>
+              <div class="field"><label for="wg-room">Room code</label><input id="wg-room" maxlength="12" placeholder="Empty for a new one" autocomplete="off" spellcheck="false"></div>
+            </div>
+            <p class="hint" id="wg-where"></p>
+            <button type="button" class="btn go-gno" id="wg-create">Put in GNOT and open the room</button>
           </div>
-          <button type="button" class="btn sm go-gno" id="wg-create">Escrow stake &amp; create room</button>
-          <p class="hint" style="margin:0">Uses your selected Arena &amp; Mode on all 6 maps. Joiners match the GNOT stake; consensus pays out the pot.</p>
-          <div id="wg-body" class="lb-body">Loading…</div>
+        </div>
+      </div>
+
+      <div class="gno-pane" id="gsub-wallet">
+        <div class="gno-box">
+          <div class="seg gseg"><button type="button" data-gin="use" class="on">My wallet</button><button type="button" data-gin="backup">Backup words</button><button type="button" data-gin="more">Network</button></div>
+          <div class="gin on" data-gin="use">
+            <div id="gw-status" class="mono gno-statbox">Opening your wallet…</div>
+            <div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-copy">Copy address</button><a class="btn sm ghost" id="gw-faucet" href="https://faucet.gno.land" target="_blank" rel="noopener">Get free test GNOT ↗</a><button type="button" class="btn sm ghost" id="gw-refresh">Refresh</button></div>
+            <label class="chk"><input id="gw-auto" type="checkbox"><span>Save my finished matches to my rank</span></label>
+            <button type="button" class="btn sm go-gno" id="gw-sync" hidden>Save waiting matches</button>
+          </div>
+          <div class="gin" data-gin="backup">
+            <p class="hint">These words are your wallet. Write them down to keep it if you change phone. Anyone who sees them can take your GNOT.</p>
+            <div id="gw-seed-box" class="gno-seed">
+              <input id="gw-seed-in" placeholder="Paste 12 or 24 words to restore a wallet" aria-label="Backup words" autocomplete="off" spellcheck="false">
+              <div class="gno-row"><button type="button" class="btn sm ghost" id="gw-seed-show">Show my words</button><button type="button" class="btn sm go-gno" id="gw-seed-import">Restore from words</button></div>
+            </div>
+          </div>
+          <div class="gin" data-gin="more">
+            <div class="field"><label for="gno-net">Network</label><select id="gno-net"><option value="gnoland-1">Mainnet, the real one</option><option value="onyx-1">Testnet, for trying things out</option></select></div>
+            <div class="field"><span class="lbl">Which wallet to use</span><div class="gno-row"><button type="button" class="btn sm go-gno" id="gw-guest">Built-in wallet</button><button type="button" class="btn sm" id="gw-adena">Adena</button><button type="button" class="btn sm ghost" id="gw-off">Disconnect</button></div></div>
+          </div>
         </div>
       </div>
     </div>
@@ -417,6 +449,7 @@ html, body { background: #24123d; }
   <label><span>Solid</span><input type="range" id="te-alpha" min="0.3" max="1" step="0.05"></label>
 </div></div>
 
+<div id="invite" role="alertdialog" aria-live="assertive" hidden><i></i><div><b id="inv-title"></b><span id="inv-text"></span></div><button type="button" class="btn go-gno" id="inv-yes">Join <kbd>Y</kbd></button><button type="button" class="btn" id="inv-no">Not now <kbd>N</kbd></button></div>
 <div id="rotate-overlay" role="alertdialog" aria-labelledby="rot-title"><div class="rot-card">
   <svg class="rot-phone" viewBox="0 0 120 120" aria-hidden="true"><g class="rp"><rect x="38" y="16" width="44" height="88" rx="9" fill="#18261f"/><rect x="43" y="25" width="34" height="68" rx="3" fill="#8fd0ef"/><path d="M43 76q17-14 34 0v17H43z" fill="#3b8a3e"/><circle cx="66" cy="38" r="5" fill="#ffc629"/></g></svg>
   <b id="rot-title">Turn your phone sideways</b><span id="rot-hint"></span><button type="button" class="go" id="rot-go" hidden>Go full screen</button></div></div>
