@@ -22,7 +22,7 @@ for (const [map, mode] of ALL.filter(([m]) => !pick.length || pick.includes(m)))
     out.pads = []; const L = g.local; L.protectUntil = 1e12;
     while (g.match.phase !== 'play') { g.match.t = Math.min(g.match.t, 0.2); await w(100); }
     for (const pd of g.world.pads.slice(0, 4)) {
-      L.ms.pos = [(pd.min[0] + pd.max[0]) / 2, pd.max[1] + 0.05, (pd.min[2] + pd.max[2]) / 2]; L.ms.vel = [0, 0, 0]; await w(2600);
+      L.ms.pos = [(pd.min[0] + pd.max[0]) / 2, pd.max[1] + 0.05, (pd.min[2] + pd.max[2]) / 2]; L.ms.vel = [0, 0, 0]; await w(1200); for (let t = 0; t < 48 && !L.ms.onGround; t++) await w(100);   // a pad onto a bouncy mushroom takes a few hops to settle
       out.pads.push(L.ms.onGround && L.ms.pos[1] > -1 ? 'ok' : `lost@${L.ms.pos.map(Math.round)}`);
     }
     const p0 = new Map(g.bots.map(b => [b, [...b.p.ms.pos]])); const t0 = performance.now(); let frames = 0; const f = () => { frames++; if (performance.now() - t0 < 15000) requestAnimationFrame(f); }; requestAnimationFrame(f);

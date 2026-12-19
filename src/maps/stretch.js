@@ -46,3 +46,56 @@ export function stretchMap(built, world, S) {
   built.stretch = S;
   return built;
 }
+
+// Headroom for the bigger drawn characters (CHAR_SCALE): anything a player walks under with less than CLEAR of
+// space gets its underside raised. A thick piece (door header, wall over an arch) keeps its top and just gets
+// thinner from below; a thin piece (a plank bridge, a mushroom cap, a shed roof) moves up a little, never more
+// than a normal step, so whatever joins it can still be walked onto. The drawn map changes to match.
+const CLEAR = 2.62, STEP = 0.45;
+export function raiseHeadroom(built, world) {
+  let total = 0;
+  for (let pass = 0; pass < 4; pass++) { const n = headroomPass(built, world); total += n; if (!n) break; }   // stacked slices (a dome cap) clear one layer per pass
+  built.headroom = total;
+  return built;
+}
+function headroomPass(built, world) {
+  const jobs = [];
+  for (const B of world.boxes) {
+    if (B.tag === 'invisible' || B.min[1] < 1.4 || B.min[1] > CLEAR) continue;
+    const cx = (B.min[0] + B.max[0]) / 2, cz = (B.min[2] + B.max[2]) / 2;
+    const h = world.raycast(cx, B.min[1] - 0.02, cz, 0, -1, 0, 4); if (!h) continue;
+    const gap = h.t + 0.02; if (gap < 1.75 || gap >= CLEAR) continue;    // crawl spaces and tables stay as they are
+    const d = CLEAR - gap;
+    if (B.max[1] - (B.min[1] + d) >= 0.12) jobs.push({ B, y0: B.min[1], y1: B.min[1], d, lift: false });
+    else if (d <= STEP || (B.max[0] - B.min[0]) * (B.max[2] - B.min[2]) < 1.2) jobs.push({ B, y0: B.min[1], y1: B.max[1], d, lift: true });   // small trim pieces nobody stands on may move further
+  }
+  if (!jobs.length) return 0;
+  for (const j of jobs) { if (j.lift) { j.B.min[1] += j.d; j.B.max[1] += j.d; } else j.B.min[1] += j.d; }
+  // bot path points and spawns standing on a lifted piece go up with it
+  const onTop = (q) => { for (const j of jobs) if (j.lift && q[0] >= j.B.min[0] - 0.05 && q[0] <= j.B.max[0] + 0.05 && q[2] >= j.B.min[2] - 0.05 && q[2] <= j.B.max[2] + 0.05 && q[1] >= j.y0 - 0.05 && q[1] <= j.y1 + 0.3) { q[1] += j.d; return; } };
+  if (built.nav) for (const n of built.nav.nodes) onTop(n.p);
+  for (const k of ['spawns', 'afkSpawns']) for (const q of built[k] || []) if (Array.isArray(q) && q.length === 3) onTop(q);
+  if (world.build) world.build();
+  // move the matching vertices of the drawn map (world space, so any merged or placed mesh works)
+  const v = new THREE.Vector3(), inv = new THREE.Matrix4(), e = 0.02;
+  built.group.updateMatrixWorld(true);
+  built.group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const pos = o.geometry.attributes.position, M = o.matrixWorld; inv.copy(M).invert(); let hit = false;
+    const bb = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+    const wb = bb.clone().applyMatrix4(M);
+    const near = jobs.filter(j => j.B.max[0] + e >= wb.min.x && j.B.min[0] - e <= wb.max.x && j.B.max[2] + e >= wb.min.z && j.B.min[2] - e <= wb.max.z && j.y1 + e >= wb.min.y && j.y0 - e <= wb.max.y);
+    if (!near.length) return;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      for (const j of near) {
+        const B = j.B;
+        if (v.x < B.min[0] - e || v.x > B.max[0] + e || v.z < B.min[2] - e || v.z > B.max[2] + e) continue;
+        if (v.y < j.y0 - e || v.y > j.y1 + e) continue;
+        v.y += j.d; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); hit = true; break;
+      }
+    }
+    if (hit) { pos.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
+  });
+  return jobs.length;
+}

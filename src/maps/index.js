@@ -7,7 +7,7 @@ import * as drill from './drill.js';
 import * as saltworks from './saltworks.js';
 import * as sandpit from './sandpit.js';
 import { STAIR_LOG } from '../mapkit.js';
-import { stretchMap, DEFAULT_STRETCH } from './stretch.js';
+import { stretchMap, raiseHeadroom, DEFAULT_STRETCH } from './stretch.js';
 
 export const MAPS = { garden, desk, maple, sunstone, drill, saltworks, sandpit };
 export const MAP_LIST = [garden.info, desk.info, maple.info, sunstone.info, drill.info, saltworks.info, sandpit.info];
@@ -27,7 +27,7 @@ export function buildMap(id, world, scene, opts) {
   built.id = m.info.id; built.info = m.info;
   // every map is spread out wider than it was drawn (see stretch.js); ?stretch=1 shows the original size
   const q = typeof location !== 'undefined' && /[?&]stretch=([\d.]+)/.exec(location.search);
-  return stretchMap(built, world, q ? +q[1] : (m.info.stretch || DEFAULT_STRETCH));
+  return raiseHeadroom(stretchMap(built, world, q ? +q[1] : (m.info.stretch || DEFAULT_STRETCH)), world);
 }
 
 // maps that have plant sites (the first is the default for plant & defuse)

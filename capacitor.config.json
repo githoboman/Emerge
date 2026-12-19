@@ -1,8 +1,8 @@
 {
-    "appId":  "com.emerge.game",
-    "appName":  "Emerge",
-    "webDir":  "www",
-    "android":  {
-                    "backgroundColor":  "#F4F2EE"
-                }
+  "appId": "com.emerge.game",
+  "appName": "Emerge",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#24123d"
+  }
 }

@@ -1173,3 +1173,17 @@ body.touchedit .t-btn, body.touchedit .t-top { outline: 2px dashed rgba(255, 255
 /* six modes side by side: long mode names use their short form when the screen is narrow or short */
 .mc-short { display: none; }
 @media (max-height: 540px), (max-width: 1000px) { .mc-full { display: none; } .mc-short { display: inline; } }
+
+/* Gno.land on phones and the Android app: a full page, edge to edge and top to bottom */
+body.touch.gno-open .lobby { display: flex; flex-direction: column; padding: 6px 8px 8px; }
+body.touch.gno-open .lobby > #tab-gno.on { flex: 1; height: 100%; max-height: none; max-width: none; width: 100%; box-sizing: border-box; margin: 0; }
+body.touch.gno-open #tab-gno .gno-box { font-size: 15px; }
+body.touch.gno-open #tab-gno .btn.sm { padding: 11px 12px; font-size: 14px; }
+@media (orientation: portrait) {
+  body.touch.gno-open #menu { overflow-y: auto; }
+  body.touch.gno-open .lobby { padding: 6px 8px 14px; }
+  body.touch.gno-open .lobby > #tab-gno.on { height: auto; min-height: calc(100vh - 110px); }
+  body.touch.gno-open .gno-shell .gno-subbar { grid-template-columns: repeat(3, 1fr); }
+  body.touch.gno-open #tab-gno .gno-row { flex-wrap: wrap; }
+  body.touch.gno-open #tab-gno .gno-row > * { flex: 1 1 45%; }
+}

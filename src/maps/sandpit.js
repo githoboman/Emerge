@@ -8,7 +8,8 @@ import { autoNav } from '../autonav.js';
 
 export const info = { id: 'sandpit', name: 'THE SANDPIT', blurb: 'A playground sandpit. Loot up, beat the storm, be the last one standing.', size: 'HUGE', tags: ['BATTLE ROYALE', 'SANDCASTLES', 'LOOT CRATES'] };
 
-const IX = 60, IZ = 60, WALL = 3.4, RAMP = 2.2;
+// walkways sit high enough (2.9) that the bigger characters walk under them without their heads going through
+const IX = 60, IZ = 60, WALL = 4.0, RAMP = 2.9;
 
 export function build(world, scene, opts = {}) {
   const K = createKit(world), { B, wall, stairs } = K;
@@ -41,8 +42,8 @@ export function build(world, scene, opts = {}) {
     B.box([x0 + T, RAMP - 0.25, z0 + T + w], [x0 + T + w, RAMP, z1 - T - w], 'sandstoneDark');
     B.box([x1 - T - w, RAMP - 0.25, z0 + T + w], [x1 - T, RAMP, z1 - T - w], 'sandstoneDark');
     // steps up to the walkway, against the north and south walls
-    stairs(cx + 3.2, z0 + T + w, 1.5, '+z', 7, RAMP / 7, 0.42, 0, 'sandstoneDark');
-    stairs(cx - 4.7, z1 - T - w, 1.5, '-z', 7, RAMP / 7, 0.42, 0, 'sandstoneDark');
+    stairs(cx + 3.2, z0 + T + w, 1.5, '+z', 8, RAMP / 8, 0.42, 0, 'sandstoneDark');
+    stairs(cx - 4.7, z1 - T - w, 1.5, '-z', 8, RAMP / 8, 0.42, 0, 'sandstoneDark');
     // crenellations along the top
     for (let s = x0 + 0.5; s < x1 - 0.6; s += 2.2) for (const z of [z0, z1 - T]) B.visual([s, WALL, z], [s + 1.1, WALL + 0.7, z + T], 'sandstone');
     for (let s = z0 + 1.5; s < z1 - 1.6; s += 2.2) for (const x of [x0, x1 - T]) B.visual([x, WALL, s], [x + T, WALL + 0.7, s + 1.1], 'sandstone');

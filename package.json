@@ -1,6 +1,6 @@
 {
   "name": "emerge",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Emerge - fast-movement browser arena FPS with on-chain progression (Three.js + Trystero P2P)",
   "scripts": {
     "build": "node scripts/build.mjs",

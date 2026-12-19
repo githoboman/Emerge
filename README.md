@@ -5,12 +5,12 @@ A fast-movement multiplayer arena shooter built with Three.js for the **Gnome Ta
 - **Play in Browser:** https://playemerge.xyz
 - **Live Gno.land Mainnet (`gnoland-1`):** https://gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/emerge
 - **Live Gno.land Testnet (`onyx-1` v3):** https://onyx.testnets.gno.land/r/g16dhnqycg38jrqk4ek055g5djl36a9m06fukrrs/v3/emerge
-- **Download Android App:** **[emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** (direct download · 4.0 MB signed release APK · cross-plays with browser rooms)
+- **Download Android App:** **[emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** (direct download · 4.0 MB signed release APK · cross-plays with browser rooms)
 
 ![Three.js](https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
 ![WebRTC](https://img.shields.io/badge/WebRTC-P2P-333333?style=flat-square&logo=webrtc&logoColor=white)
-![Android APK](https://img.shields.io/badge/Android-APK_v2.3.0-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Android APK](https://img.shields.io/badge/Android-APK_v2.3.1-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Gno.land](https://img.shields.io/badge/Gno.land-onyx--1-FF4655?style=flat-square)
 ![No server](https://img.shields.io/badge/backend-none-2ea043?style=flat-square)
 
@@ -158,11 +158,11 @@ Emerge is played in landscape. Open it upright on a phone and it asks you to tur
 
 A native Android build (`com.emerge.game`, built with Capacitor) is included in this repository with landscape orientation lock, immersive full-screen mode, keep-screen-on, touch & Bluetooth controller support, and cross-play with browser rooms.
 
-- **Direct Download:** **[Download emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** (4.0 MB, signed release APK — click to download automatically)
+- **Direct Download:** **[Download emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** (4.0 MB, signed release APK — click to download automatically)
 
 ### Sideloading on Android
 
-1. Download **[emerge-v2.3.0.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.0.apk)** onto your Android device (Android 8.0+ / API 26+).
+1. Download **[emerge-v2.3.1.apk](https://github.com/githoboman/Emerge/raw/main/release/emerge-v2.3.1.apk)** onto your Android device (Android 8.0+ / API 26+).
 2. Open the downloaded file and allow installing apps from your browser or file manager if prompted.
 3. Launch **Emerge** — play Solo vs Bots offline or join/create peer-to-peer Online Rooms with browser and mobile friends.
 
@@ -215,7 +215,7 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
 ## Performance
 - **Settings → Graphics quality:** Low turns shadows off and lowers resolution. Medium is the default. High sharpens shadows and resolution.
 - **Settings → Show FPS:** shows frame rate and the worst frame time.
-- **Music** is rendered once into looping layers when a match starts, so it keeps playing through a stutter. In big fights, far-away sound effects are dropped instead of overloading the phone's audio.
+- **Sound:** matches have no song. Each world plays its own real-world background instead (garden birds and wind, a bedroom's hum and crickets, a street, a desert market, the sea and gulls, a warehouse), rendered once into a loop (`src/ambience.js`), so it keeps playing through a stutter. Gunshots have a crack, a low body and an echo; hits thud, headshots ring like a helmet. In big fights, far-away sound effects are dropped instead of overloading the phone's audio.
 - **Look:** the gamepad right stick uses a smooth response curve measured on the stick's whole tilt, so rolling it round turns at an even speed, with a turn boost when held at the edge (about 1.5 s for a full 360). Fast mouse flicks are never dropped, and aim assist does not slow a fast swing.
 - **Final build (2.3.0):**
   - Characters are drawn 30% bigger (`CHAR_SCALE` in `src/config.js`), and their hitboxes grow with them, so the body you see is the body you hit. Movement is unchanged.
@@ -224,6 +224,10 @@ Fonts: Archivo and Space Mono (SIL Open Font License), self-hosted in `fonts/`.
   - Easy bots run at 74% speed, react slower and chase less.
   - Grass is short on every device, so it never hides a player.
   - A new app icon and splash screen, drawn from the game's own fox.
+- **Update 2.3.1:**
+  - Doorways, arches and low ceilings on every map were raised so the bigger characters fit under them (`raiseHeadroom` in `src/maps/stretch.js`; check with `node test/headroom.mjs`). The Sandpit's castle walkways sit higher too.
+  - No white flash when the app opens: a branded loading screen shows from the first frame.
+  - The Gno.land page fills the whole screen on phones and in the app, and also works with the phone held upright.
 - **Game pace:** the world runs at 90% of real time (`GAME_PACE` in `src/config.js`), which keeps every move the same shape, just a little calmer.
 - **Guns** for you and every other player are built in quiet moments after a match loads, so buying or picking up a new gun doesn't stall the game.
 

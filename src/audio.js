@@ -68,9 +68,18 @@ function tone(dest, t, dur, f0, f1, gain, type = 'sine') {
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
 }
 
+// the parts every real gunshot has: a sharp crack, a low body you feel, and the echo rolling off the world
+function report(d, t, crack, body, tail, k = 1) {
+  noiseBurst(d, t, 0.025, crack, 0.7, 0.9 * k, 'highpass');
+  tone(d, t, 0.09, body, body * 0.35, 0.8 * k, 'sine');
+  noiseBurst(d, t + 0.015, tail, 380, 0.6, 0.45 * k, 'lowpass');
+  noiseBurst(d, t + 0.09, tail * 1.4, 260, 0.5, 0.16 * k, 'lowpass');
+}
 export const sfx = {
   shot(weapon, pos) {
     const d = spatial(pos, 90); if (!d) return; const t = ctx.currentTime;
+    const R = { sniper: [3800, 150, 0.9, 1.25], shotgun: [2600, 110, 0.7, 1.2], hcannon: [3200, 135, 0.6, 1.1], lmg: [3400, 125, 0.4, 0.95], rifle: [4200, 140, 0.38, 0.9], smg: [5000, 170, 0.26, 0.7], pistol: [4600, 180, 0.3, 0.75] }[weapon];
+    if (R) { report(d, t, R[0], R[1], R[2], R[3]); return; }          // the energy guns below keep their own sci-fi sound
     if (weapon === 'sniper') {
       noiseBurst(d, t, 0.45, 900, 0.6, 1.2);
       noiseBurst(d, t, 0.12, 3800, 0.9, 0.5);
@@ -121,15 +130,15 @@ export const sfx = {
   inspect() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t + 0.1, 0.12, 1200, 1, 0.12); noiseBurst(d, t + 1.4, 0.05, 3000, 3, 0.2); },
   hit(head) {
     const d = spatial(null); if (!d) return; const t = ctx.currentTime;
-    if (head) { tone(d, t, 0.12, 1900, 1700, 0.35, 'sine'); tone(d, t, 0.1, 2850, 2600, 0.18, 'sine'); }
-    else tone(d, t, 0.05, 1100, 900, 0.3, 'square');
+    if (head) { [2310, 3460, 5120].forEach((f, i) => tone(d, t, 0.22 - i * 0.05, f, f * 0.995, 0.16 / (i + 1), 'sine')); noiseBurst(d, t, 0.03, 4200, 2, 0.25, 'highpass'); }
+    else { noiseBurst(d, t, 0.07, 320, 1.2, 0.55, 'lowpass'); tone(d, t, 0.06, 140, 70, 0.4, 'sine'); noiseBurst(d, t, 0.02, 2400, 2, 0.12); }
   },
-  kill() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; tone(d, t, 0.09, 700, 700, 0.25, 'triangle'); tone(d, t + 0.08, 0.16, 1050, 1050, 0.25, 'triangle'); },
-  hurt() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.18, 220, 90, 0.35, 'sawtooth'); },
+  kill() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.18, 240, 0.9, 0.7, 'lowpass'); tone(d, t, 0.2, 95, 45, 0.6, 'sine'); [1900, 2850].forEach((f, i) => tone(d, t + 0.05, 0.3, f, f, 0.07 / (i + 1), 'sine')); },
+  hurt() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.12, 260, 1, 0.6, 'lowpass'); tone(d, t, 0.14, 110, 55, 0.45, 'sine'); },
   jump(pos) { const d = spatial(pos, 25); if (!d) return; noiseBurst(d, ctx.currentTime, 0.08, 600, 1, 0.25); },
   djump(pos) { const d = spatial(pos, 30); if (!d) return; const t = ctx.currentTime; tone(d, t, 0.18, 300, 900, 0.18, 'sine'); noiseBurst(d, t, 0.12, 1500, 1, 0.2); },
-  land(pos, k = 1) { const d = spatial(pos, 25); if (!d) return; noiseBurst(d, ctx.currentTime, 0.1, 300, 1, 0.35 * k, 'lowpass'); },
-  step(pos) { const d = spatial(pos, 20); if (!d) return; noiseBurst(d, ctx.currentTime, 0.05, 500 + Math.random() * 300, 1.5, 0.12, 'lowpass'); },
+  land(pos, k = 1) { const d = spatial(pos, 25); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.14, 260, 1, 0.42 * k, 'lowpass'); tone(d, t, 0.08, 90, 50, 0.25 * k, 'sine'); noiseBurst(d, t + 0.02, 0.08, 1800, 1, 0.06 * k); },
+  step(pos) { const d = spatial(pos, 20); if (!d) return; const t = ctx.currentTime, f = 380 + Math.random() * 260; noiseBurst(d, t, 0.05, f, 1.2, 0.14, 'lowpass'); noiseBurst(d, t + 0.05, 0.04, f * 2.6, 1.5, 0.05); },
   slide(pos) { const d = spatial(pos, 25); if (!d) return; noiseBurst(d, ctx.currentTime, 0.45, 900, 0.6, 0.25); },
   pad(pos) { const d = spatial(pos, 40); if (!d) return; const t = ctx.currentTime; tone(d, t, 0.35, 200, 1200, 0.3, 'sine'); },
   throw(pos) { const d = spatial(pos, 20); if (!d) return; noiseBurst(d, ctx.currentTime, 0.15, 1200, 0.8, 0.2); },
@@ -146,7 +155,7 @@ export const sfx = {
   shatter(pos) { const d = spatial(pos, 50); if (!d) return; const t = ctx.currentTime; for (let i = 0; i < 6; i++) noiseBurst(d, t + i * 0.035, 0.12, 4500 + i * 600, 4, 0.35 - i * 0.04, 'highpass'); },
   crumble(pos) { const d = spatial(pos, 70); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.6, 500, 0.7, 0.9, 'lowpass'); noiseBurst(d, t + 0.1, 0.4, 1600, 1, 0.35); tone(d, t, 0.25, 140, 50, 0.5, 'square'); },
   blink(pos) { const d = spatial(pos, 40); if (!d) return; const t = ctx.currentTime; tone(d, t, 0.25, 1600, 200, 0.25, 'sine'); tone(d, t, 0.2, 400, 2400, 0.15, 'triangle'); },
-  streak() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; [523, 659, 784, 1046].forEach((f, i) => tone(d, t + i * 0.07, 0.2, f, f, 0.18, 'triangle')); },
+  streak() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.08, 2600, 0.8, 0.18, 'highpass'); tone(d, t + 0.08, 0.09, 1250, 1250, 0.1, 'sine'); tone(d, t + 0.2, 0.12, 1660, 1660, 0.1, 'sine'); noiseBurst(d, t + 0.34, 0.06, 2600, 0.8, 0.14, 'highpass'); },
   swing(pos) { const d = spatial(pos, 20); if (!d) return; noiseBurst(d, ctx.currentTime, 0.16, 2600, 0.7, 0.35, 'highpass'); },
   stab(pos) { const d = spatial(pos, 25); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.12, 700, 1.2, 0.6, 'lowpass'); tone(d, t, 0.1, 180, 70, 0.4, 'triangle'); },
   bolt() { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t + 0.08, 0.05, 2600, 3, 0.35); noiseBurst(d, t + 0.25, 0.06, 2000, 3, 0.4); tone(d, t + 0.3, 0.04, 900, 700, 0.12, 'square'); },
@@ -161,8 +170,8 @@ export const sfx = {
   },
   zip(pos) { const d = spatial(pos, 35); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.9, 2600, 2.5, 0.3); tone(d, t, 0.8, 260, 720, 0.14, 'sawtooth'); },
   jet(pos) { const d = spatial(pos, 45); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.2, 420 + Math.random() * 120, 0.7, 0.34, 'lowpass'); noiseBurst(d, t, 0.16, 1900, 0.8, 0.1); },
-  pickup(pos, big) { const d = spatial(pos, 30); if (!d) return; const t = ctx.currentTime; (big ? [523, 784, 1046, 1568] : [784, 1175]).forEach((f, i) => tone(d, t + i * 0.06, 0.18, f, f, 0.2, 'triangle')); },
-  zone(good) { const d = spatial(null); if (!d) return; const t = ctx.currentTime; (good ? [392, 523, 659, 784] : [440, 349, 277]).forEach((f, i) => tone(d, t + i * 0.08, 0.26, f, f, 0.17, 'triangle')); },
+  pickup(pos, big) { const d = spatial(pos, 30); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.14, 1400, 0.8, 0.22); noiseBurst(d, t + 0.12, 0.04, 3200, 3, 0.4); tone(d, t + 0.13, 0.03, 900, 650, 0.12, 'square'); if (big) { noiseBurst(d, t + 0.24, 0.05, 2600, 3, 0.4); tone(d, t + 0.25, 0.04, 760, 560, 0.12, 'square'); } },
+  zone(good) { const d = spatial(null); if (!d) return; const t = ctx.currentTime; noiseBurst(d, t, 0.07, 2400, 0.8, 0.16, 'highpass'); (good ? [988, 1318] : [1318, 880]).forEach((f, i) => tone(d, t + 0.08 + i * 0.16, 0.13, f, f, 0.1, 'sine')); noiseBurst(d, t + 0.42, 0.05, 2400, 0.8, 0.12, 'highpass'); },
   ui() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.05, 620, 880, 0.08, 'triangle'); },
   tick() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.06, 880, 880, 0.2, 'sine'); },
   go() { const d = spatial(null); if (!d) return; tone(d, ctx.currentTime, 0.3, 1320, 1320, 0.25, 'sine'); },

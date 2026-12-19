@@ -9,8 +9,21 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
+<!-- shown from the very first frame (before the stylesheet and game code load), so there is no white flash after
+     the app's splash screen; it fades once the game is ready -->
+<style>
+html, body { background: #24123d; }
+#boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, #ffd27a 0, #ff8a4a 22%, #ff5e7e 48%, #7b3fe4 100%); transition: opacity .45s ease; }
+#boot.out { opacity: 0; pointer-events: none; }
+#boot img { width: min(34vmin, 220px); height: auto; border-radius: 22%; box-shadow: 0 10px 30px rgba(40, 10, 60, .45); }
+#boot b { display: block; margin-top: 3vmin; font: 400 min(9vmin, 64px) "Bowlby One", Impact, system-ui, sans-serif; color: #fff6dc; -webkit-text-stroke: min(1.2vmin, 8px) #1b0f2e; paint-order: stroke fill; text-align: center; letter-spacing: .02em; }
+#boot i { display: block; margin: 2.4vmin auto 0; width: 34vmin; max-width: 240px; height: 6px; border-radius: 3px; background: rgba(27, 15, 46, .35); overflow: hidden; }
+#boot i::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 3px; background: #fff6dc; animation: bootbar 1s ease-in-out infinite; }
+@keyframes bootbar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+</style>
 </head>
 <body>
+<div id="boot"><div><img src="icons/icon-192.png" alt=""><b>EMERGE</b><i></i></div></div>
 <canvas id="game"></canvas>
 
 <div id="menu">
@@ -220,7 +233,7 @@
       <div class="field"><label class="mono" for="fov">FIELD OF VIEW <b id="fov-val"></b></label><input id="fov" type="range" min="60" max="100" step="1"></div>
       <div class="field"><span class="mono lbl">CAMERA VIEW</span><div class="seg view-seg" role="group" aria-label="Camera view"><button type="button" data-v="fp">First person</button><button type="button" data-v="tp">Third person</button></div></div>
       <div class="field"><label class="mono" for="volume">VOLUME <b id="volume-val"></b></label><input id="volume" type="range" min="0" max="1" step="0.05"></div>
-      <div class="field"><label class="mono" for="music">MUSIC <b id="music-val"></b></label><input id="music" type="range" min="0" max="1" step="0.05"></div>
+      <div class="field"><label class="mono" for="music">AMBIENCE <b id="music-val"></b></label><input id="music" type="range" min="0" max="1" step="0.05"></div>
       <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
       <div class="field"><span class="mono lbl">TOUCH CONTROLS</span><div class="seg seg3" id="touch-seg"><button type="button" data-t="auto">AUTO</button><button type="button" data-t="on">ON</button><button type="button" data-t="off">OFF</button></div><button type="button" class="btn sm" id="go-touch">Size and move buttons</button></div>
       <button type="button" class="btn sm" id="story-again">Watch the story</button>

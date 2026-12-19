@@ -11,6 +11,7 @@ import { MenuPreview } from './preview.js';
 import { MAP_LIST, PLANT_MAPS, ZONE_MAPS, CLASSIC_MAPS, ROYALE_MAPS } from './maps/index.js';
 import { CHARACTERS, CHAR_IDS, charOf } from './characters.js';
 import { music } from './music.js';
+import { ambience } from './ambience.js';
 import { MODES, MODE_LIST, RULE_OPTIONS, defaultRules, resolveRules, fmtTime, fmtLimit, timeOptions } from './modes.js';
 import { stepMovement, makeMoveState, emptyInput } from './movement.js';
 import { initGamepad, pollGamepad, padInfo, padActive, padLabels } from './gamepad.js';
@@ -93,7 +94,7 @@ renderer.toneMappingExposure = 1.05;
 
 let last = performance.now();
 updateTouchMode();
-window.__emerge = window.__hoptown = { get game() { return game; }, music };
+window.__emerge = window.__hoptown = { get game() { return game; }, music, ambience };
 
 // ---------------------------------------------------------------- menu
 function randName() { return ['Hopper', 'Strafe', 'Glide', 'Swift', 'Flick', 'Dash', 'Zip', 'Vault'][Math.floor(Math.random() * 8)] + Math.floor(Math.random() * 90 + 10); }
@@ -154,7 +155,8 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('.tab-body').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
   if (t.dataset.tab === 'armory') drawGuns();
-  fitPages();
+  document.body.classList.toggle('gno-open', t.dataset.tab === 'gno');
+  fitPages(); checkTurn();
 }));
 // ---- map + mode selection
 let selMap = store.get('map', FRESH.map); if (!MAP_LIST.find(m => m.id === selMap)) selMap = FRESH.map;
@@ -275,7 +277,7 @@ $('room').addEventListener('input', () => { const el = $('room'), at = el.select
 function bindRange(id, key, fmt = (v) => v) {
   const el = $(id), out = $(id + '-val');
   el.value = settings[key]; out.textContent = fmt(settings[key]);
-  el.oninput = () => { settings[key] = parseFloat(el.value); out.textContent = fmt(settings[key]); store.set(key, settings[key]); if (key === 'volume') setVolume(settings.volume); if (key === 'music') music.setVolume(settings.music); };
+  el.oninput = () => { settings[key] = parseFloat(el.value); out.textContent = fmt(settings[key]); store.set(key, settings[key]); if (key === 'volume') setVolume(settings.volume); if (key === 'music') { music.setVolume(settings.music); ambience.setVolume(settings.music); } };
 }
 bindRange('sens', 'sens', v => (+v).toFixed(2));
 bindRange('padSens', 'padSens', v => (+v).toFixed(2));
@@ -380,7 +382,7 @@ async function enterTouchLandscape() {
 async function start(mode) {
   enterLockedFullscreen();
   enterTouchLandscape();
-  initAudio(); setVolume(settings.volume); music.warm();
+  initAudio(); setVolume(settings.volume); ambience.warm(selMap);
   const opts = commonOpts();
   if (mode === 'online') {
     let room = normRoom($('room').value);
@@ -405,7 +407,8 @@ async function start(mode) {
   $('menu').style.display = 'none';
   game.hud.show(true);
   if (opts.roomCode) game.hud.feedText(`Online room ${opts.roomCode}. Press Esc to copy the invite link`, '#ffd60a');
-  music.setVolume(settings.music); music.play(selMap === 'desk' ? 'night' : 'day');
+  // no song in a match: the world's own sounds instead (wind, birds, the street, the sea...)
+  music.stop(); ambience.setVolume(settings.music); ambience.play(game.mapId || selMap);
   applyKeyLabels();
   game.onKicked = () => { leaveToMenu('You were removed from the room by the host.'); };
   game.input.lastInput = performance.now();
@@ -414,7 +417,7 @@ async function start(mode) {
 }
 
 function leaveToMenu(msg = '') {
-  touchCtrl.reset(true); music.stop();
+  touchCtrl.reset(true); music.stop(); ambience.stop();
   document.body.classList.remove('ingame');
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch { }
   if (game) { game.dispose(); game = null; }
@@ -526,7 +529,8 @@ function fitPhone() {
 }
 function checkTurn() {
   fitPhone();
-  const t = isHandheld() && window.innerHeight > window.innerWidth;
+  // the game is played sideways, but the Gno.land page (wallet, profile, boards) also works upright
+  const t = isHandheld() && window.innerHeight > window.innerWidth && !(!game && document.body.classList.contains('gno-open'));
   if (t === turned) return;
   turned = t; document.body.classList.toggle('turn', t);
   if (t) { touchCtrl.reset(true); if (game) { game.input.keys.clear(); game.input.mouseL = false; } }
@@ -753,7 +757,6 @@ function frame(t) {
   if (!game || (turned && !game.net)) return;
   const reps = window.__speed || 1;   // tests only: run the sim faster than it renders
   for (let i = 0; i < reps; i++) game.update(dt);
-  music.setHeat(game.heat());
   game.render();
 }
 requestAnimationFrame(frame);
@@ -781,6 +784,9 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
     });
   }).catch(() => { });
 }
+
+// the game is ready: fade the boot screen out (two frames, so the menu or story has drawn underneath first)
+requestAnimationFrame(() => requestAnimationFrame(() => { const b = document.getElementById('boot'); if (!b) return; b.classList.add('out'); setTimeout(() => b.remove(), 600); }));
 
 // auto-start hooks for automated testing
 if (params.has('test')) {
