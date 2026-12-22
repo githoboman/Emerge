@@ -95,7 +95,7 @@ export function playStory({ hero = 'fox', color = '#3ec1ff', settings }) {
     function frame(now) {
       if (shut) return; raf = requestAnimationFrame(frame);
       const real = (now - last) / 1000, dt = Math.min(t < 0.6 ? 0.05 : 0.25, real); last = now;   // keeps real time even at a few frames a second
-      if (t > 1 && real < 0.5) { slow += ((real > 0.042 ? 1 : 0) - slow) * 0.06; if (slow > 0.75 && px > 0.55) { px *= 0.75; slow = 0; r.setPixelRatio(px); w = 0; if (px < 0.8) r.shadowMap.enabled = false; } }   // struggling: draw fewer pixels
+      if (t > 1 && real < 0.5) { slow += ((real > 0.042 ? 1 : 0) - slow) * 0.06; if (slow > 0.75) { slow = 0; if (r.shadowMap.enabled) { r.shadowMap.enabled = false; r.shadowMap.needsUpdate = true; } else if (px > 1) { px = Math.max(1, px * 0.8); r.setPixelRatio(px); w = 0; } } }   // struggling: shadows off, then fewer pixels, never under 1x
       if (document.hidden || $('rotate-overlay').getClientRects().length) return;      // wait until the phone is turned
       t += dt; box.dataset.t = t.toFixed(1);
       const cw = canvas.clientWidth, ch = canvas.clientHeight; if (cw && (cw !== w || ch !== h)) { w = cw; h = ch; r.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 62 : 40; cam.updateProjectionMatrix(); }

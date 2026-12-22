@@ -20,6 +20,8 @@ export const NETWORKS = {
     label: 'Onyx Testnet (v3)',
     eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/v3/emerge_elo`,
     realmPath: `gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
+    handshakePath: `gno.land/r/${DEPLOYER_ADDR}/v3/handshake`,
+    xmasPath: `gno.land/r/${DEPLOYER_ADDR}/v3/emerge_xmas`,
     gnowebUrl: `https://onyx.testnets.gno.land/r/${DEPLOYER_ADDR}/v3/emerge`,
     faucetUrl: 'https://faucet.gno.land',
     gasFeeUgnot: 1_000_000,
@@ -33,6 +35,8 @@ export const NETWORKS = {
     label: 'Gno.land Mainnet',
     eloPkgPath: `gno.land/p/${DEPLOYER_ADDR}/emerge_elo`,
     realmPath: `gno.land/r/${DEPLOYER_ADDR}/emerge`,
+    handshakePath: `gno.land/r/${DEPLOYER_ADDR}/handshake`,
+    xmasPath: `gno.land/r/${DEPLOYER_ADDR}/emerge_xmas`,
     gnowebUrl: `https://gno.land/r/${DEPLOYER_ADDR}/emerge`,
     faucetUrl: '',
     gasFeeUgnot: 200_000,
@@ -192,11 +196,34 @@ export async function refreshWalletStatus() {
   return getWalletState();
 }
 
-export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 20_000_000) {
-  const res = await client.callRealm(func, args, sendUgnot, gasWanted);
+export async function callRealm(func, args = [], sendUgnot = 0, gasWanted = 20_000_000, pkgPath = undefined) {
+  const res = await client.callRealm(func, args, sendUgnot, gasWanted, pkgPath);
   await refreshWalletStatus();
   return res;
 }
+
+// ---- Handshake: proof that both players agreed on a result (gno/r/handshake)
+const gnoweb = (net, path) => net.gnowebUrl.replace(/\/r\/.*$/, '') + path.replace(/^gno\.land/, '');
+export const handshakeUrl = (id = '') => { const n = getActiveNetwork(); return gnoweb(n, n.handshakePath) + (id ? ':' + id : ''); };
+const handshakeQuery = (expr) => client.qevalString(expr, getActiveNetwork().handshakePath);
+// null when the realm is not on this network (yet)
+export async function fetchHandshakes(app, limit = 20) {
+  try { return JSON.parse(await handshakeQuery(`ListJSON(${quoteGnoArg(app)}, ${limit | 0})`) || 'null'); } catch { return null; }
+}
+export async function fetchHandshake(id) {
+  return JSON.parse(await handshakeQuery(`GetJSON(${quoteGnoArg(id)})`) || 'null');
+}
+export async function sealHandshake(args) {
+  return await callRealm('Seal', args, 0, 20_000_000, getActiveNetwork().handshakePath);
+}
+
+// ---- Christmas shirt 2026 (gno/r/xmas): null when the realm is not on this network
+export async function fetchShirt(addr) {
+  try { return JSON.parse(await client.qevalString(`StatusJSON(${quoteGnoArg(addr)})`, getActiveNetwork().xmasPath)); } catch { return null; }
+}
+export const shirtCheckIn = () => callRealm('CheckIn', [], 0, 10_000_000, getActiveNetwork().xmasPath);
+export const shirtClaim = () => callRealm('Claim', [], 0, 10_000_000, getActiveNetwork().xmasPath);
+export const shirtUrl = () => { const n = getActiveNetwork(); return n.gnowebUrl.replace(/\/r\/.*$/, '') + n.xmasPath.replace(/^gno\.land/, ''); };
 
 export async function probeMainnetLive() {
   const net = NETWORKS['gnoland-1'];

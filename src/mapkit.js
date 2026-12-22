@@ -151,6 +151,7 @@ export function rasterRect(c, hx, hz, yaw, step = 0.25) {
   return out;   // [x0, x1, z0, z1]
 }
 
+const WINDOW_H = 2.15;
 export function createKit(world) {
   let T = null, D = null;
   const buckets = {};
@@ -184,6 +185,13 @@ export function createKit(world) {
 
   // wall along X (thickness along Z) or along Z, with rectangular openings [s0, s1, y0, y1]
   function wall(axis, t0, t1, s0, s1, y0, y1, openings, mat, sill = 'trim') {
+    // a window (an opening off the floor) is tall enough to jump through: a player is 1.8 m, so give 2.15 m,
+    // first by lowering the sill a little, then by raising the top, never closer than 15 cm to the wall's top
+    openings = openings.map(o => {
+      if (o[2] < 0.5 || o[3] - o[2] >= WINDOW_H) return o;
+      const lo = Math.max(o[2] - 0.4, Math.min(o[2], 0.6)), hi = Math.min(y1 - 0.15, Math.max(o[3], lo + WINDOW_H));
+      return [o[0], o[1], Math.min(o[2], Math.max(0.5, Math.min(lo, hi - WINDOW_H))), hi];
+    });
     const cuts = new Set([s0, s1]);
     for (const o of openings) { cuts.add(Math.max(s0, Math.min(s1, o[0]))); cuts.add(Math.max(s0, Math.min(s1, o[1]))); }
     const cs = [...cuts].sort((a, b) => a - b);

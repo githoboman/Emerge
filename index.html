@@ -138,6 +138,7 @@ html, body { background: #24123d; }
 
       <div class="gno-pane on" id="gsub-home">
         <div class="gno-home">
+          <section class="gh-shirt" id="gh-shirt" hidden><div class="gh-shirt-art" aria-hidden="true"></div><div><b>Christmas Shirt 2026</b><span id="gh-shirt-line">Play during the event to earn it.</span></div><button type="button" class="btn sm" id="gh-shirt-go" hidden>Claim</button></section>
           <section class="gh-me"><i id="gh-dot"></i><div><b id="gh-name">Player</b><span id="gh-line">Checking your account…</span></div><button type="button" class="btn go-gno" id="gh-next" hidden></button></section>
           <div class="gno-bounty" id="gno-bounty-banner"><b>Daily Bounty</b><span>Loading…</span></div>
           <div class="gno-tiles">
@@ -193,6 +194,9 @@ html, body { background: #24123d; }
           <div class="gin" data-gin="recent">
             <div id="lb-matches" class="lb-body">Loading…</div>
             <a class="btn sm ghost" id="lb-web" target="_blank" rel="noopener">See it all on gno.land ↗</a>
+            <h4 class="hs-head">1 v 1 results both players signed</h4>
+            <div id="hs-list" class="lb-body">Loading…</div>
+            <a class="btn sm ghost" id="hs-web" target="_blank" rel="noopener" hidden>All signed results ↗</a>
           </div>
         </div>
       </div>
@@ -269,7 +273,7 @@ html, body { background: #24123d; }
       <div class="field"><span class="mono lbl">GRAPHICS QUALITY</span><div class="seg seg3" id="quality-seg"><button type="button" data-q="low">LOW</button><button type="button" data-q="medium">MEDIUM</button><button type="button" data-q="high">HIGH</button></div></div>
       <div class="field"><span class="mono lbl">TOUCH CONTROLS</span><div class="seg seg3" id="touch-seg"><button type="button" data-t="auto">AUTO</button><button type="button" data-t="on">ON</button><button type="button" data-t="off">OFF</button></div><button type="button" class="btn sm" id="go-touch">Size and move buttons</button></div>
       <button type="button" class="btn sm" id="story-again">Watch the story</button>
-      <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk" title="Slows the look near enemies on touch and controllers. Never used with a mouse."><input id="assist" type="checkbox"><span>AIM ASSIST (TOUCH, PAD)</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
+      <div class="checks"><label class="chk"><input id="invert" type="checkbox"><span>INVERT Y</span></label><label class="chk" hidden><input id="xmas-on" type="checkbox"><span>CHRISTMAS LOOK</span></label><label class="chk" title="Slows the look near enemies on touch and controllers. Never used with a mouse."><input id="assist" type="checkbox"><span>AIM ASSIST (TOUCH, PAD)</span></label><label class="chk"><input id="showfps" type="checkbox"><span>SHOW FPS</span></label><label class="chk" title="Goes fullscreen and keeps keys like Ctrl+W inside the game (Chrome / Edge)"><input id="kblock" type="checkbox"><span>FULLSCREEN · LOCK BROWSER SHORTCUTS</span></label></div>
     </div>
   </main>
 

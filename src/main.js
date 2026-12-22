@@ -26,6 +26,8 @@ import { fitPages } from './fit.js';
 import { playStory } from './story.js';
 import { GRASS } from './organics.js';
 import { DEVICE } from './device.js';
+import { xmasUi } from './xmas.js';
+import { myShirt } from './season.js';
 const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 const $ = (id) => document.getElementById(id);
@@ -45,7 +47,7 @@ const settings = {
 
 let game = null;
 let touchMode = false;
-let resScale = 1, slow = 0, fast = 0, noShadow = false;   // phones only: render at a lower resolution (then without shadows) when the GPU can't keep up
+let resScale = 1, slow = 0, fast = 0, noShadow = false;   // phones only: drop shadows, then resolution (never under 1x), when the GPU can't keep up
 const coarseMq = window.matchMedia ? window.matchMedia('(pointer: coarse)') : null;
 // A phone or tablet, whatever its browser claims: some report a fine pointer, and iPads say they are Macs.
 function isHandheld() {
@@ -74,7 +76,8 @@ function applyQuality() {
   const q = settings.quality;
   // phone screens are dense: past ~1.5x the extra pixels cost a lot of battery and frames for little you can see
   const P = DEVICE.p, small = DEVICE.kind !== 'desktop';
-  renderer.setPixelRatio(Math.min(dpr, P.cap[q] || P.cap.medium) * (small ? resScale : 1));
+  // never under one rendered pixel per screen pixel (CSS px): below that everything goes soft
+  renderer.setPixelRatio(Math.max(Math.min(dpr, 1), Math.min(dpr, P.cap[q] || P.cap.medium) * (small ? resScale : 1)));
   const shadows = !!P.shadow[q] && !(small && noShadow);
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = q === 'high' && P.softShadow ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -341,6 +344,7 @@ $('tab-armory').addEventListener('click', (e) => { const b = e.target.closest('.
 paintLoadout();
 
 // ---- optional Gno.land integration (wallet, on-chain profile, leaderboard, trophies, wagers)
+xmasUi();
 const gnoUi = initGnoUi({
   getColor: () => color,
   getCallsign: () => $('name').value,
@@ -408,8 +412,10 @@ async function start(mode, { pub = false, room: toRoom = '', map = '', mode: toM
   publicRoom = mode === 'online' && pub;
   if (game) game.dispose();
   preview.stop();
+  opts.shirt = myShirt();
   game = new Game(renderer, opts);
   game.onMatchEnd = (res) => gnoUi.onMatchEnd(res, game);
+  game.onProof = (proof) => gnoUi.onProof(proof, game);
   if (touchMode) game.altInput = true;
   document.body.classList.add('ingame');
   $('menu').style.display = 'none';
@@ -870,11 +876,13 @@ function frame(t) {
     slow = fps < 45 ? slow + 1 : 0; fast = fps > 56 ? fast + 1 : 0;
     if (slow >= 3) {
       slow = 0;
-      if (resScale > 0.6) { resScale = Math.max(0.6, resScale - 0.15); applyQuality(); }
-      else if (!noShadow && settings.quality !== 'low') { noShadow = true; applyQuality(); }
+      // shadows go first (they cost the most and are missed least), then resolution, down to the 1x floor
+      if (!noShadow && renderer.shadowMap.enabled) { noShadow = true; applyQuality(); }
+      else if (resScale > 0.6) { resScale = Math.max(0.6, resScale - 0.15); applyQuality(); }
     } else if (fast >= 10) {
       fast = 0;
       if (resScale < 1) { resScale = Math.min(1, resScale + 0.1); applyQuality(); }
+      else if (noShadow) { noShadow = false; applyQuality(); }
     }
   }
   if (t - fpsT > 500) { if (settings.showFps && game) $('fps').textContent = `${Math.round(fpsFrames * 1000 / (t - fpsT))} FPS · ${worst.toFixed(0)}ms`; fpsFrames = 0; fpsT = t; worst = 0; }

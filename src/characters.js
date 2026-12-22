@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { SURF } from './surface.js';
 import { CHAR_BULK } from './config.js';
+import { XMAS } from './season.js';
 
 const G = {
   ball: new THREE.SphereGeometry(1, 18, 13), small: new THREE.SphereGeometry(1, 9, 7), half: new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -179,7 +180,31 @@ function bulk(av, k) {
 }
 
 // body, limbs, gear, tail and wings from the character's palette
-export function dress(av, C, mat, team, glow) {
+// A Santa hat on the crown of the head: red cone flopping back, white fur brim and bobble. Characters that already
+// wear a tall hat (the gnome) keep theirs. Only the big centred parts of the head count, so ears and antennae don't lift it.
+function santaHat(h, c) {
+  const kids = h.children.filter(o => o.isMesh);
+  if (kids.some(o => o.userData.shape === 'cone' && o.position.y > 0.35 && o.scale.x > 0.12)) return;
+  let top = -1, z = 0, R = 0.1;
+  const HALF = { ball: 0.82, half: 0.9, cap: 1.3, box: 0.5, cyl: 0.5 };   // how far each shape reaches above its centre
+  for (const o of kids) {
+    const side = Math.abs(Math.abs(o.rotation.z) - Math.PI / 2) < 0.3;      // lying on its side: its width is now its height
+    if (!HALF[o.userData.shape] || Math.abs(o.position.x) > 0.04 || (side ? o.scale.y : o.scale.x) < 0.09 || (!side && Math.abs(o.rotation.z) > 0.6)) continue;
+    const t = o.position.y + (side ? o.scale.x : o.scale.y * HALF[o.userData.shape]);
+    if (t > top) { top = t; z = o.position.z; }
+    R = Math.max(R, Math.min(side ? o.scale.y * 1.3 : o.scale.x, o.scale.z));
+  }
+  if (top < 0) return;
+  const red = c('#d3263a', 'cloth'), white = c('#f6f2ea', 'fur', 0.014), r = Math.min(0.13, R * 0.8), y = top + 0.012;
+  // brim, a short wide base, then the tip bent back over it with the bobble hanging off the end
+  add(h, 'cyl', white, [r * 1.12, 0.04, r * 1.12], [0, y, z], [0.1, 0, 0], { fur: 0.014 });
+  add(h, 'cyl', red, [r * 0.98, 0.07, r * 0.98], [0, y + 0.05, z + 0.004], [0.12, 0, 0]);
+  add(h, 'cone', red, [r * 0.86, 0.15, r * 0.86], [0, y + 0.15, z + 0.03], [0.45, 0, 0]);
+  add(h, 'cone', red, [r * 0.42, 0.11, r * 0.42], [0, y + 0.21, z + 0.12], [1.5, 0, 0]);
+  add(h, 'ball', white, 0.036, [0, y + 0.2, z + 0.18], [0, 0, 0], { fur: 0.016 });
+}
+
+export function dress(av, C, mat, team, glow, shirt = null) {
   // which colours are flesh, and what they are made of
   const L = C.len || 0, cls = C.cls || 'flesh', K = {};
   K[C.hand] = [C.limbSkin === 'cloth' ? C.skin : C.limbSkin || C.skin, 0]; K[C.limb] = [C.limbSkin || C.skin, C.limbSkin ? 0 : L * 0.7]; K[C.sleeve] = [C.limbSkin || C.skin, C.limbSkin ? 0 : L * 0.7]; K[C.belly] = [C.skin, L]; K[C.fur] = [C.skin, L]; Object.assign(K, C.mats || {});
@@ -215,6 +240,15 @@ export function dress(av, C, mat, team, glow) {
   add(T, 'cyl', suit, [0.205, 0.2, 0.165], [0, 0.3, 0]); add(T, 'ball', suit, [0.16, 0.11, 0.07], [0, 0.34, -0.12]); add(T, 'ball', suit, [0.17, 0.14, 0.07], [0, 0.33, 0.125]);
   both(s => { add(T, 'cap', suit, [0.05, 0.16, 0.055], [s * 0.135, 0.46, 0], [Math.PI / 2, 0, 0]); add(T, 'ball', suit, [0.088, 0.06, 0.095], [s * 0.255, 0.475, 0], [0, 0, -s * 0.35]); });
   add(T, 'cyl', dark, [0.212, 0.035, 0.172], [0, 0.205, 0]);
+  if (shirt === 'xmas') {
+    // the 2026 Christmas shirt: red knit below the vest and on the sleeves, white and green bands, snowflakes;
+    // the vest and shoulder pads keep the team colour
+    const knit = c('#c81f33', 'cloth'), snow = c('#f6f2ea', 'cloth'), pine = c('#1f6b3a', 'cloth');
+    add(T, 'cyl', knit, [0.2, 0.19, 0.166], [0, 0.11, 0]); add(T, 'ball', knit, [0.198, 0.07, 0.164], [0, 0.02, 0]);
+    add(T, 'cyl', snow, [0.204, 0.026, 0.17], [0, 0.03, 0]); add(T, 'cyl', pine, [0.204, 0.022, 0.17], [0, 0.17, 0]);
+    for (const x of [-0.1, 0, 0.1]) { add(T, 'small', snow, [0.016, 0.016, 0.01], [x, 0.1, -0.168]); add(T, 'box', snow, [0.007, 0.05, 0.006], [x, 0.1, -0.17]); add(T, 'box', snow, [0.05, 0.007, 0.006], [x, 0.1, -0.17]); }
+    av.sweater = { knit, snow };
+  }
   for (const x of [-1, 0, 1]) { add(T, 'box', pad, [0.072, 0.088, 0.045], [x * 0.084, 0.222, -0.185 + Math.abs(x) * 0.018], [0, -x * 0.32, 0]); add(T, 'box', strap, [0.074, 0.02, 0.05], [x * 0.084, 0.262, -0.186 + Math.abs(x) * 0.018], [0, -x * 0.32, 0]); }
   add(T, 'box', c('#15181d'), [0.042, 0.08, 0.03], [-0.11, 0.385, -0.188], [0.12, 0, 0]); add(T, 'cyl', c('#15181d'), [0.005, 0.13, 0.005], [-0.125, 0.475, -0.18]); for (const y of [0.34, 0.375]) add(T, 'cyl', strap, [0.006, 0.13, 0.006], [0.07, y, -0.192], [0, 0, Math.PI / 2]);
   if (!C.wings && !C.extra) {
@@ -223,12 +257,14 @@ export function dress(av, C, mat, team, glow) {
   }
   // head
   add(av.head, 'cap', C.skin === 'paint' ? c('#59637a', 'metal') : fur, [0.07, 0.07, 0.07], [0, 0.04, 0.01]);
-  C.head(av.head, c, team, glow); if (C.extra) C.extra(av, c, team);
+  C.head(av.head, c, team, glow); if (XMAS) santaHat(av.head, c); if (C.extra) C.extra(av, c, team);
   av.head.traverse(o => { if (o.isMesh) o.userData.fine = true; }); av.head.scale.setScalar(C.head1 || 1.14);
   // arms + gloved or bare hands
   av.arms.forEach(({ sh, el }, i) => {
     const s = i ? 1 : -1;
-    add(sh, 'ball', sleeve, [0.068, 0.075, 0.07], [0, -0.01, 0]); add(sh, 'cap', sleeve, [0.052, 0.16, 0.055], [0, -0.15, 0]); add(el, 'ball', sleeve, [0.05, 0.05, 0.052]); add(el, 'cap', sleeve, [0.045, 0.14, 0.048], [0, -0.11, 0]);
+    const sl = av.sweater ? av.sweater.knit : sleeve;
+    add(sh, 'ball', sl, [0.072, 0.079, 0.074], [0, -0.01, 0]); add(sh, 'cap', sl, [0.056, 0.16, 0.059], [0, -0.15, 0]);
+    if (av.sweater) add(el, 'cyl', av.sweater.snow, [0.054, 0.035, 0.056], [0, -0.17, 0]); add(el, 'ball', sleeve, [0.05, 0.05, 0.052]); add(el, 'cap', sleeve, [0.045, 0.14, 0.048], [0, -0.11, 0]);
     add(sh, 'cyl', suit, [0.066, 0.05, 0.07], [0, -0.12, 0], [0, 0, 0], SOLID); add(el, 'cyl', pad, [0.055, 0.045, 0.057], [0, -0.195, 0]);
     add(el, 'ball', hand, [0.042, 0.05, 0.048], [0, -0.258, -0.005]); for (const f of [-1, 0, 1]) add(el, 'cap', hand, [0.015, 0.052, 0.016], [f * 0.026, -0.297, -0.028], [0.9, 0, 0]); add(el, 'cap', hand, [0.015, 0.04, 0.016], [-s * 0.045, -0.268, -0.03], [0.6, 0, -s * 0.6]);
   });

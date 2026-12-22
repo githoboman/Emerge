@@ -34,6 +34,18 @@ export function makeNameTag(text, color) {
 // Side markers over heads: a red arrow on every enemy (hidden behind walls), a small blue one on teammates
 // (seen through walls, so you always know where your team is). Fixed size on screen, so far enemies still read.
 const MARK_TEX = {};
+// A red outline round a foe's whole body, the same few pixels wide at any distance (each body part drawn again,
+// pushed out along its normals, back faces only, so just the rim shows). Walls still hide it.
+function outlineMat() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uW: { value: 0.0055 }, uA: { value: 1 }, uC: { value: new THREE.Color('#ff2d45') } },
+    vertexShader: `uniform float uW; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal);
+      mv.xyz += n * uW * max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uA; uniform vec3 uC; void main() { gl_FragColor = vec4(uC, uA); }`,
+    side: THREE.BackSide, transparent: true, depthWrite: false,
+  });
+}
+
 function markTex(kind) {
   if (MARK_TEX[kind]) return MARK_TEX[kind];
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -81,7 +93,7 @@ function reach(arm, t, hint) {
 }
 
 export class Avatar {
-  constructor(color, name, char = 'hopbot', bust = false) {
+  constructor(color, name, char = 'hopbot', bust = false, shirt = null) {
     this.color = color;
     this.char = charOf(char);
     this.root = new THREE.Group();
@@ -92,7 +104,7 @@ export class Avatar {
     this.torso = group(this.hips, 0, 0.08, 0);
     this.head = group(this.torso, 0, 0.52, 0);
     this.arms = [-1, 1].map(sx => { const sh = group(this.torso, sx * 0.31, 0.42, 0); return { sh, el: group(sh, 0, -0.29, 0) }; });
-    dress(this, CHARACTERS[this.char], mat, color, mat('#0b0c10', color));
+    this.shirt = shirt; dress(this, CHARACTERS[this.char], mat, color, mat('#0b0c10', color), shirt);
     // weapon pivot at chest
     this.gunPivot = group(this.torso, 0.1, 0.33, -0.1); this.gunPivot.rotation.order = 'YXZ';
     this.guns = {}; if (!bust) warmWorldGuns(color, CHAR_MAT);
@@ -107,7 +119,7 @@ export class Avatar {
     (bust ? this.head : this.root).traverse(o => { if (o.children.some(c => c.isMesh)) parts.push(o); });
     if (bust) for (const o of [this.hips, this.torso]) for (const c of [...o.children]) if (c.isMesh) o.remove(c);
     parts.forEach((o, i) => {
-      const key = this.char + (bust ? 'b' : '') + i, f = fusePart(o, key, tint, CHAR_MAT); if (!f) return;
+      const key = this.char + (bust ? 'b' : '') + (shirt ? shirt : '') + i, f = fusePart(o, key, tint, CHAR_MAT); if (!f) return;
       const lo = bust ? null : fusePart(o, key, tint, CHAR_MAT, true);
       for (const m of f.mesh.userData.parts) o.remove(m);
       [f, lo].forEach((q, j) => { if (!q) return; q.mesh.userData.parts = null; q.mesh.castShadow = true; q.mesh.visible = j === 0; o.add(q.mesh); this.lod[j].push(q.mesh); });
@@ -128,7 +140,21 @@ export class Avatar {
     if (!kind) { if (this.mark) this.mark.visible = false; return; }
     if (!this.mark) { this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, sizeAttenuation: false })); this.mark.renderOrder = 6; this.root.add(this.mark); }
     const m = this.mark.material; m.map = markTex(kind); m.depthTest = kind === 'foe'; m.depthWrite = false; m.needsUpdate = true;
-    const s = kind === 'foe' ? 0.032 : 0.022; this.mark.scale.set(s, s, 1); this.mark.visible = !this.dead;
+    const s = kind === 'foe' ? 0.04 : 0.022; this.mark.scale.set(s, s, 1); this.mark.visible = !this.dead;
+    if (this.outline && kind !== 'foe') { this.outline.visible = false; for (const m of this.outline.meshes) m.visible = false; }
+  }
+
+  // dist: metres from the camera. Only foes get the outline: none up close, full from 17 m where they get lost in the scenery
+  setFar(dist) {
+    const a = this._side === 'foe' && !this.dead ? Math.min(1, Math.max(0, (dist - 7) / 10)) : 0;
+    if (!a) { if (this.outline && this.outline.visible) { this.outline.visible = false; for (const m of this.outline.meshes) m.visible = false; } return; }
+    if (!this.outline) {
+      const m = this.outline = { mat: outlineMat(), meshes: [], visible: false };
+      for (const src of [...this.lod[0], ...this.lod[1]]) { const o = new THREE.Mesh(src.geometry, m.mat); o.renderOrder = 2; o.raycast = () => { }; src.add(o); m.meshes.push(o); }
+    }
+    const o = this.outline;
+    if (!o.visible) { o.visible = true; for (const m of o.meshes) m.visible = true; }
+    o.mat.uniforms.uA.value = a;
   }
 
   setName(name, color) {

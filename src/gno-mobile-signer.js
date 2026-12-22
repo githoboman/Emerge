@@ -362,7 +362,7 @@ export function createGnoMobileClient({
     return lsGet(WALLET_TYPE_KEY);
   }
 
-  async function callRealm(func, args = [], sendUgnot = 0, gasWanted = defaultGasWanted) {
+  async function callRealm(func, args = [], sendUgnot = 0, gasWanted = defaultGasWanted, pkgPath = currentRealmPath) {
     if (!state.connected || !state.address) {
       await connectGuestWallet();
     }
@@ -381,7 +381,7 @@ export function createGnoMobileClient({
               caller: state.address,
               send: sendStr,
               max_deposit: `${defaultMaxDepositUgnot}ugnot`,
-              pkg_path: currentRealmPath,
+              pkg_path: pkgPath,
               func,
               args: strArgs,
             },
@@ -412,7 +412,7 @@ export function createGnoMobileClient({
       caller: state.address,
       send: sendStr,
       maxDeposit: maxDepositStr,
-      pkgPath: currentRealmPath,
+      pkgPath,
       func,
       args: strArgs,
     };

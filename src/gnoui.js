@@ -10,7 +10,10 @@ import {
   saveProfileOnChain, createClanOnChain, joinClanOnChain, leaveClanOnChain,
   recordMatchOnChain, createWagerRoomOnChain, joinWagerRoomOnChain,
   reportWagerWinnerOnChain, cancelWagerRoomOnChain,
+  fetchHandshakes, fetchHandshake, sealHandshake, handshakeUrl,
+  fetchShirt, shirtCheckIn, shirtClaim, shirtUrl,
 } from './gno.js';
+import { sealArgs, recordId } from './handshake.js';
 import { COLORS, ONCHAIN_GUN } from './config.js';
 import { MODES } from './modes.js';
 import { MAP_LIST } from './maps/index.js';
@@ -101,6 +104,72 @@ export function initGnoUi(hooks) {
     $('gh-clans').textContent = p && p.clan ? `You are in ${p.clan}` : 'Team up under one tag';
     $('gh-trophies').textContent = p && p.badges && p.badges.length ? `${p.badges.length} of ${TROPHY_SKINS.length} earned` : 'Win new colours';
     $('gh-wallet').textContent = w.connected ? formatGnot(w.balanceUgnot) : 'Not connected';
+  }
+
+  // ---- 1 v 1 results both players signed (Handshake). Kept here until sealed on Gno.land.
+  const getProofs = () => store.get('proofs', []);
+  function keepProof(p) {
+    const id = recordId(p.s);
+    const list = getProofs().filter(x => x.id !== id || x.s.seq > p.s.seq);
+    if (list.some(x => x.id === id)) return null;
+    const item = { id, s: p.s, sigs: p.sigs, sealed: false, at: Date.now() };
+    list.unshift(item); store.set('proofs', list.slice(0, 12)); return item;
+  }
+  function markSealed(id) { store.set('proofs', getProofs().map(x => x.id === id ? { ...x, sealed: true } : x)); }
+  // true when sealed now or already; false when it has to wait (no realm here, no GNOT)
+  async function sealProof(item, say = () => { }) {
+    let onChain;
+    try { onChain = await fetchHandshake(item.id); } catch { return false; } // realm not on this network yet
+    if (onChain && onChain.seq >= item.s.seq) { markSealed(item.id); return true; }
+    let w = getWalletState();
+    if (!w.connected) { try { w = await connectGuestWallet(); } catch { return false; } }
+    if (w.type === 'guest' && w.balanceUgnot < (getActiveNetwork().gasFeeUgnot || 200_000) + 1_600_000) return false;
+    try {
+      await sealHandshake(sealArgs(item.s, item.sigs));
+      markSealed(item.id); say('Result sealed on Gno.land ✓ Both players signed it', '#23824a');
+      return true;
+    } catch { return false; }
+  }
+  async function paintProofs() {
+    const box = $('hs-list'); if (!box) return;
+    const mine = getProofs(), chain = await fetchHandshakes('emerge', 8);
+    const row = (body, tag, link) => `<div class="lb-row hs-row"><b>${esc(body.replace(/ \| (final|live)$/, ''))}</b><span>${tag}</span>${link}</div>`;
+    const waiting = mine.filter(x => !x.sealed).map(x => row(x.s.body, x.s.body.endsWith('live') ? 'Signed by both · left early' : 'Signed by both',
+      chain ? `<button type="button" class="mini" data-seal="${esc(x.id)}">Seal</button>` : ''));
+    const done = (chain || []).map(r => row(r.body, '✓ Verified', `<a class="mini" target="_blank" rel="noopener" href="${esc(handshakeUrl(r.id))}">Proof ↗</a>`));
+    box.innerHTML = waiting.concat(done).join('') || 'Play a 1 v 1 online. Both players sign the score, so nobody can fake it.';
+    if ($('hs-web')) { $('hs-web').hidden = !chain; $('hs-web').href = handshakeUrl(); }
+  }
+  if ($('hs-list')) $('hs-list').onclick = (e) => {
+    const b = e.target.closest('[data-seal]'); if (!b) return;
+    const item = getProofs().find(x => x.id === b.dataset.seal); if (!item) return;
+    busy(b, async () => { const ok = await sealProof(item); msg(ok ? 'Result sealed ✓' : 'Could not seal yet. It needs a little GNOT for gas', !ok); paintProofs(); });
+  };
+
+  // ---- Christmas shirt: check in after your first saved match of the event, claim after 3 more
+  let shirt = null;
+  async function paintShirt() {
+    const box = $('gh-shirt'), w = getWalletState(); if (!box) return;
+    shirt = w.address ? await fetchShirt(w.address) : null;
+    box.hidden = !shirt || (!shirt.open && !shirt.number);
+    if (!shirt) return;
+    if (shirt.number) store.set('shirt', shirt.number);
+    const left = Math.max(0, shirt.need - shirt.played), go = $('gh-shirt-go');
+    $('gh-shirt-line').textContent = shirt.number ? `You own shirt #${shirt.number} of ${shirt.total}. You wear it in every match.`
+      : !shirt.checked_in ? 'Save a match to check in, then play 3 more. Ends 6 January.'
+      : left ? `${left} more match${left > 1 ? 'es' : ''} to go. ${shirt.total} shirts made so far.` : 'Ready to claim!';
+    go.hidden = !!shirt.number || !shirt.open || (shirt.checked_in && left > 0);
+    go.textContent = shirt.checked_in ? 'Claim' : 'Check in';
+  }
+  if ($('gh-shirt-go')) $('gh-shirt-go').onclick = (e) => busy(e.currentTarget, async () => {
+    try {
+      if (!shirt.checked_in) { await shirtCheckIn(); msg('Checked in ✓ Play 3 matches and come back'); }
+      else { await shirtClaim(); msg('The Christmas shirt is yours ✓ It shows in your next match'); }
+    } catch (err) { msg(String(err.message || err).includes('GNOT') ? 'It needs a little GNOT for gas' : 'Could not do that yet', true); }
+    paintShirt();
+  });
+  async function shirtAfterMatch() {
+    try { await paintShirt(); if (shirt && shirt.open && !shirt.checked_in && !shirt.number) { await shirtCheckIn(); await paintShirt(); } } catch { }
   }
 
   function getQueue() { return store.get('pendingMatches', []); }
@@ -216,6 +285,7 @@ export function initGnoUi(hooks) {
   async function loadBoards(force = false) {
     if (!force && Date.now() - lastLoaded < 12000) return;
     lastLoaded = Date.now();
+    paintProofs().catch(() => { }); paintShirt().catch(() => { });
     const net = getActiveNetwork();
     $('lb-web').href = net.gnowebUrl;
     const filter = $('lb-filter') ? $('lb-filter').value : '';
@@ -510,6 +580,18 @@ export function initGnoUi(hooks) {
 
   // ---- called by the game when a round/match ends
   return {
+    // both players signed a 1 v 1 result: the winner seals it, the other player only if the winner did not
+    async onProof(proof, game) {
+      const item = keepProof(proof); if (!item) return;
+      const say = (t, c) => game && game.hud && game.hud.feedText(t, c);
+      say('Both players signed this result ✓', '#2a6fdb');
+      paintProofs();
+      if (!store.get('gnoAuto', true)) return;
+      if (!proof.iWon) await new Promise(r => setTimeout(r, 25000));
+      await sealProof(item, say);
+      paintProofs();
+    },
+
     async onMatchEnd(res, game) {
       if (!store.get('gnoAuto', true)) return;
       if (!CHAIN_OK(res.map, res.mode)) return;
@@ -542,6 +624,7 @@ export function initGnoUi(hooks) {
         await adoptProfile();
         paintWallet();
         loadBoards(true);
+        shirtAfterMatch();
       } catch (e) {
         const q = getQueue();
         q.push(res);

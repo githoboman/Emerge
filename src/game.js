@@ -23,6 +23,9 @@ import { PlantMode } from './plant.js';
 import { Royale } from './royale.js';
 import { DEVICE } from './device.js';
 import { loadoutHtml, LOADOUT_KEYS } from './panels.js';
+import { Agree } from './agree.js';
+import { XMAS } from './season.js';
+import { Snow } from './xmas.js';
 
 // sheet materials bullets go through (with reduced damage)
 const PENETRABLE = new Set(['plywood', 'drywall', 'bglass']);
@@ -85,6 +88,7 @@ export class Game {
     this.royale = MODES[this.mode].royale ? new Royale(this) : null;
     this.panelOpen = null;
     this.local = this.addPlayer(this.selfId, { name: opts.name, color: opts.color, char: opts.char, isLocal: true, owner: this.selfId });
+    if (opts.shirt) { this.local.shirt = opts.shirt; if (this.local.avatar) this._newAvatar(this.local); }
     if (opts.loadout) this.local.loadout = { primary: PRIMARIES.includes(opts.loadout.primary) ? opts.loadout.primary : 'rifle', secondary: SECONDARIES.includes(opts.loadout.secondary) ? opts.loadout.secondary : 'pistol' };
     if (this.teams && !this.net) this.local.team = 'A';
     this.spawn(this.local);
@@ -102,12 +106,13 @@ export class Game {
     this.inter = new Interactions(this);
     if (this.settings.quality === 'low') this.scene.traverse(o => { if (o.name === 'grass' && o.isInstancedMesh && !o.userData.thin) { o.userData.thin = true; o.count = Math.ceil(o.count * 0.45); } });
     this.toys = new Toys(DEVICE.p.toys[this.settings.quality || 'medium'] ? this : { map: {} });
+    this._lightShadows();
   }
   _makeZones() { return MODES[this.mode].zones && this.map.zones ? new Takeover(this) : null; }
   _newAvatar(p) {
     const vis = p.avatar ? p.avatar.root.visible : false;
     if (p.avatar) p.avatar.dispose(this.scene);
-    p.avatar = new Avatar(this.displayColor(p), p.name, p.char); p.avatar.root.scale.setScalar(CHAR_SCALE);
+    p.avatar = new Avatar(this.displayColor(p), p.name, p.char, false, p.shirt || null); p.avatar.root.scale.setScalar(CHAR_SCALE);
     p.avatar.root.visible = vis; this.scene.add(p.avatar.root);
   }
   // how intense things are right now, for the music
@@ -383,8 +388,26 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- scene
+  // Phones and the app: small props stop casting shadows (the shadow pass draws every caster a second time, and
+  // on a phone screen a pebble's shadow is a few pixels). Walls, trees, houses and players keep theirs.
+  _lightShadows() {
+    const min = DEVICE.p.shadowMin || 0; if (!min) return;
+    const v = new THREE.Vector3();
+    for (const root of [this.map && this.map.group, this.brk && this.brk.group, this.inter && this.inter.group, this.toys && this.toys.group]) if (root) {
+    root.updateMatrixWorld(true);
+    root.traverse(o => {
+      if (!o.isMesh || !o.castShadow || !o.geometry) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.getWorldScale(v); let r = o.geometry.boundingSphere.radius * Math.max(v.x, v.y, v.z);
+      if (o.isInstancedMesh) r = Math.min(r, 0.5);   // many small copies (grass, pebbles, flowers)
+      if (r < min) o.castShadow = false;
+    });
+    }
+  }
+
   _setupScene() {
     const scene = this.scene = new THREE.Scene();
+    if (XMAS) this.snow = new Snow(scene, DEVICE.kind === 'desktop' ? 1400 : 700);
     scene.fog = new THREE.Fog('#cfe6ff', 45, 140);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 24, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
@@ -1145,7 +1168,9 @@ export class Game {
   _setupNet() {
     const net = this.net;
     this.roomCode = this.opts.roomCode;
-    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char }, to);
+    this.agree = new Agree(this);
+    this.agree.onProof = (proof) => this.onProof && this.onProof(proof, this);
+    const hello = (to) => net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char, k: this.agree.key, s: this.local.shirt || undefined }, to);
     hello();
     net.onJoin((id) => { hello(id); if (this.isHost) { this._announceHost(id); this._sendSync(id); } });
     net.onLeave((id) => {
@@ -1153,6 +1178,7 @@ export class Game {
       if (p) this.hud.feedText(`${p.name} left`, '#aaa');
       for (const q of [...this.players.values()]) if (q.id === id || (q.isBot && q.owner === id)) this.removePlayer(q.id);
       this.hostClaims.delete(id);
+      this.agree.left();
       if (id === this.hostId) this._hostLost();
       if (this.isHost && this.teams) this._balanceTeams();
     });
@@ -1163,8 +1189,11 @@ export class Game {
       if (!p) { p = this.addPlayer(from, { name: d.n, color: d.c, char: d.h, owner: from }); this.hud.feedText(`${d.n} joined`, d.c); if (this.isHost && this.teams) this._balanceTeams(); if (this.isHost && this.brk.list.length) net.send('brkall', this.brk.snapshot(), from); }
       else if (p.name !== d.n || p.color !== d.c) { p.name = d.n; p.color = d.c; p.avatar.setName(d.n, d.c); }
       if (d.h && charOf(d.h) !== p.char) { p.char = charOf(d.h); this._newAvatar(p); }
+      if (typeof d.k === 'string' && !p.hk) p.hk = d.k; // their signing key, kept for the whole match
+      if ((d.s === 'xmas' ? 'xmas' : null) !== (p.shirt || null)) { p.shirt = d.s === 'xmas' ? 'xmas' : null; this._newAvatar(p); }
       p.lastSeen = now();
     });
+    net.on('hs', (d, from) => this.agree.onMsg(d, from));
     net.on('st', (d, from) => {
       if (this.kicked.has(from) || (this.opts.cap && this.isHost && !this.players.has(from) && this.humans() >= this.opts.cap)) return;
       let p = this.players.get(from);
@@ -1678,7 +1707,8 @@ export class Game {
       if (this.isHost && this.time - this.lastRosterSend > 2) this._sendRoster();
       if (this.isHost && now() - (this.lastHostSend || 0) > 1) this._announceHost();
       if (this.opts.realOnly) this._peopleOnly();
-      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char }); }
+      this.agree.tick();
+      if (now() - (this.lastHello || 0) > 3) { this.lastHello = now(); this.net.send('hello', { n: this.local.name, c: this.local.color, h: this.local.char, k: this.agree.key, s: this.local.shirt || undefined }); }
       if (!this.isHost && now() - this.hostHeard > 6) this._hostLost();      // host silent: take over / pick next
       if (!this._lastPing || this.time - this._lastPing > 2) { this._lastPing = this.time; this.net.send('ping', now()); }
     }
@@ -1693,6 +1723,7 @@ export class Game {
       const vel = p.ms ? p.ms.vel : p.rvel;
       const air = p.ms ? !p.ms.onGround : !p.rg;
       p.avatar.setSide(p.afk ? null : this.isEnemy(this.local, p) ? 'foe' : 'mate');
+      p.avatar.setFar(Math.hypot(pos[0] - c.x, pos[1] - c.y, pos[2] - c.z));
       p.avatar.update(dt, { pos, yaw: p.yaw, pitch: p.pitch, vel, crouched: this.crouchOf(p), airborne: air, sliding: p.ms ? p.ms.sliding : p.rs, zip: p.ms ? !!p.zip : p.rz, jet: this.inter.hasJet(p), alive: p.alive, weapon: p.weapon, reload: this.time < p.reloadUntil, aim: !!(p.botAim && p.botAim > this.time) });
     }
 
@@ -1703,6 +1734,7 @@ export class Game {
     if (this.zones) this.zones.update(dt);
     if (this.royale) this.royale.update(dt);
     if (this.map.tick) this.map.tick(this.time);
+    if (this.snow) this.snow.update(dt, this.camera.position);
     for (const r of this.map.padRings) { r.position.y = (r.userData.baseY || 0.3) + (this.time * 0.8 % 1) * 1.2; r.material.opacity = 0.6 * (1 - (this.time * 0.8 % 1)); }
     this._updateFlagMeshes(dt);
     this._updateHud(dt, keys);

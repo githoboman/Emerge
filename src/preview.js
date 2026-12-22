@@ -1,4 +1,5 @@
 // The menu stage: your character standing in the selected world, seen up close.
+import { myShirt } from './season.js';
 import * as THREE from 'three';
 import { World } from './physics.js';
 import { buildMap } from './maps/index.js';
@@ -70,7 +71,7 @@ export class MenuPreview {
   }
   _hero() {
     if (this.hero) this.hero.dispose(this.scene);
-    this.hero = new Avatar(this.color, 'You', this.char); this.hero.tag.visible = false; this.hero.root.traverse(o => { if (o.isMesh && !o.userData.strands) o.castShadow = true; }); this.hero.setDetail(2);
+    this.hero = new Avatar(this.color, 'You', this.char, false, myShirt()); this.hero.tag.visible = false; this.hero.root.traverse(o => { if (o.isMesh && !o.userData.strands) o.castShadow = true; }); this.hero.setDetail(2);
     this.scene.add(this.hero.root); this.waveT = 2.6;
   }
   setHero(char, color) { const ch = char !== this.char; this.char = char; this.color = color; if (this.running) { this._hero(); if (ch) this.hop = 1; } }
